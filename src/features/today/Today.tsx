@@ -29,6 +29,7 @@ import { WearableCard } from '../../components/WearableCard';
 import { FatigueCard } from './FatigueCard';
 import { Avatar } from '../../components/Avatar';
 import { CoachCard } from './CoachCard';
+import { TodayHome } from './TodayHome';
 import { WeeklyRecapBanner } from './WeeklyRecapBanner';
 
 export default function Today() {
@@ -76,6 +77,7 @@ export default function Today() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [showPickers, setShowPickers] = useState(false);
+  const [switchOpen, setSwitchOpen] = useState(false);
   useEffect(() => {
     setShowPickers(false);
   }, [date, session?.templateId]);
@@ -93,7 +95,7 @@ export default function Today() {
 
   const focusMode = settings.logView !== 'list';
   const inWorkout = !!session && !!session.startedAt && session.status !== 'done' && isToday;
-  const compact = focusMode && inWorkout && !showPickers;
+  const compact = inWorkout && !showPickers; // mid-workout: only the workout, in either view
   const seHasOpen = (id: string) => sets.some((s) => s.sessionExerciseId === id && !s.completed);
   const focusedSe = focusId && activeSes.some((s) => s.id === focusId) && seHasOpen(focusId) ? focusId : activeSes.find((s) => seHasOpen(s.id))?.id ?? null;
 
@@ -133,6 +135,77 @@ export default function Today() {
     </>
   );
   const volDisp = fmtInt(units === 'metric' ? lbToKg(volume) : volume);
+
+  async function startWorkout() {
+    const sid = session?.id ?? (await createSession(date, scheduledTemplate?.id ?? null));
+    await db.workoutSessions.update(sid, { startedAt: new Date().toISOString() });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // Home dashboard until a workout is started (today only, once a routine exists).
+  const showHome = isToday && templates.length > 0 && session?.status !== 'done' && !session?.startedAt && doneSets.length === 0;
+  const switchSheet = (
+    <BottomSheet open={switchOpen} onClose={() => setSwitchOpen(false)} title="Choose today's workout">
+      <div className="space-y-2">
+        {templates.map((t) => {
+          const on = session?.templateId === t.id;
+          return (
+            <button
+              key={t.id}
+              onClick={async () => { await pickTemplate(t.id); setSwitchOpen(false); }}
+              className={`w-full card px-4 py-3 flex items-center gap-3 text-left ${on ? '!border-primary' : ''}`}
+            >
+              <span className="h-11 w-11 rounded-[14px] flex items-center justify-center font-extrabold text-white text-[17px] shadow-[inset_0_1px_0_rgb(255_255_255/0.35)]" style={{ background: `linear-gradient(145deg, ${t.color}, ${t.color}99)` }}>{t.name[0]}</span>
+              <span className="flex-1 min-w-0">
+                <span className="block font-extrabold">{t.name}</span>
+                <span className="block text-[13px] text-muted">{t.exercises.length} exercises{daysFor.get(t.id) ? ` · ${daysFor.get(t.id)}` : ''}</span>
+              </span>
+              {on && <span className="text-[12px] font-bold text-primary">Today</span>}
+            </button>
+          );
+        })}
+        <button className="btn-secondary w-full !rounded-btn min-h-[52px]" onClick={async () => { await pickTemplate(null); setSwitchOpen(false); }}>
+          <Plus size={18} /> Empty workout
+        </button>
+        {session && doneSets.length === 0 && (
+          <button className="w-full min-h-[48px] text-muted font-semibold" onClick={async () => { await deleteSession(session.id); setSwitchOpen(false); toast('Rest day it is'); }}>
+            Make today a rest day
+          </button>
+        )}
+      </div>
+    </BottomSheet>
+  );
+
+  if (showHome) {
+    return (
+      <Page>
+        <TodayHome
+          profile={profile}
+          session={session}
+          ses={ses}
+          exMap={exMap}
+          scheduledTemplate={scheduledTemplate}
+          templates={templates}
+          plannedSets={plannedSets.length}
+          onStart={startWorkout}
+          onSwitch={() => setSwitchOpen(true)}
+          onPickDay={(d) => d !== date && setDate(d)}
+        />
+        <div className="space-y-3 mt-4">
+          <CoachCard />
+          <FatigueCard />
+          <WeeklyRecapBanner />
+          {reminders.checkInDue && (
+            <Banner icon={<Ruler size={26} />} title="Weekly measurements due" sub="Log weight & measurements in Body" onClick={() => nav('/body?checkin=1')} onDismiss={() => dismiss(reminders.checkInKey)} />
+          )}
+          {reminders.backupDue && (
+            <Banner icon={<Database size={24} />} title="Back up your data" sub="It's been 2+ weeks. Data lives only on this phone." onClick={() => nav('/settings/backup')} onDismiss={() => dismiss(reminders.backupKey)} />
+          )}
+        </div>
+        {switchSheet}
+      </Page>
+    );
+  }
 
   return (
     <Page>
