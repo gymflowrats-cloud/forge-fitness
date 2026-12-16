@@ -11,6 +11,7 @@ export interface FoodItemInput {
   protein?: number;
   carbs?: number;
   fat?: number;
+  fiber?: number;
   foodId?: string | null;
 }
 
@@ -27,7 +28,7 @@ export async function upsertFood(item: FoodItemInput, favorite = false): Promise
   }
   const f: Food = {
     id: uid(), name, servingDesc: item.servingDesc ?? '1 serving', calories: Math.round(item.calories), protein: r1(item.protein ?? 0),
-    carbs: r1(item.carbs ?? 0), fat: r1(item.fat ?? 0), isFavorite: favorite, lastUsedAt: now,
+    carbs: r1(item.carbs ?? 0), fat: r1(item.fat ?? 0), fiber: r1(item.fiber ?? 0), isFavorite: favorite, lastUsedAt: now,
   };
   await db.foods.add(f);
   return f.id;
@@ -39,7 +40,7 @@ export async function logFood(date: string, meal: string, item: FoodItemInput, s
   const log: FoodLog = {
     id: uid(), date, meal, foodId, name: item.name.trim(), servings,
     calories: Math.round(item.calories * servings), protein: r1((item.protein ?? 0) * servings), carbs: r1((item.carbs ?? 0) * servings),
-    fat: r1((item.fat ?? 0) * servings), source, createdAt: new Date().toISOString(),
+    fat: r1((item.fat ?? 0) * servings), fiber: r1((item.fiber ?? 0) * servings), source, createdAt: new Date().toISOString(),
   };
   await db.foodLogs.add(log);
   return log;
@@ -53,10 +54,10 @@ export async function copyMealFromYesterday(date: string, fromMeal: string, toMe
 }
 
 /** Change how many servings a logged food has; 0 deletes it. Totals are recomputed from the food's per-serving values. */
-export async function setLogServings(logId: string, food: Pick<Food, 'calories' | 'protein' | 'carbs' | 'fat'>, servings: number) {
+export async function setLogServings(logId: string, food: Pick<Food, 'calories' | 'protein' | 'carbs' | 'fat' | 'fiber'>, servings: number) {
   if (servings <= 0) return db.foodLogs.delete(logId);
   await db.foodLogs.update(logId, {
-    servings, calories: Math.round(food.calories * servings), protein: r1(food.protein * servings), carbs: r1(food.carbs * servings), fat: r1(food.fat * servings),
+    servings, calories: Math.round(food.calories * servings), protein: r1(food.protein * servings), carbs: r1(food.carbs * servings), fat: r1(food.fat * servings), fiber: r1((food.fiber ?? 0) * servings),
   });
 }
 
@@ -77,7 +78,7 @@ export async function foodCatalog(): Promise<{ foods: Food[]; lastUsed: Map<stri
     let f = byName.get(key);
     if (!f) {
       const n = l.servings || 1;
-      f = { id: `log:${key}`, name: l.name, servingDesc: '1 serving', calories: Math.round(l.calories / n), protein: r1(l.protein / n), carbs: r1(l.carbs / n), fat: r1(l.fat / n), isFavorite: false, lastUsedAt: null };
+      f = { id: `log:${key}`, name: l.name, servingDesc: '1 serving', calories: Math.round(l.calories / n), protein: r1(l.protein / n), carbs: r1(l.carbs / n), fat: r1(l.fat / n), fiber: r1((l.fiber ?? 0) / n), isFavorite: false, lastUsedAt: null };
       byName.set(key, f);
     }
     const when = l.createdAt ?? `${l.date}T12:00:00.000Z`;
@@ -127,7 +128,7 @@ export async function saveCombo(name: string, date: string, meal: string) {
   if (!logs.length) return false;
   await db.mealCombos.add({
     id: uid(), name,
-    items: logs.map(({ foodId, name, servings, calories, protein, carbs, fat, source }) => ({ foodId, name, servings, calories, protein, carbs, fat, source })),
+    items: logs.map(({ foodId, name, servings, calories, protein, carbs, fat, fiber, source }) => ({ foodId, name, servings, calories, protein, carbs, fat, fiber, source })),
   });
   return true;
 }
@@ -146,8 +147,8 @@ export async function addWater(date: string, deltaOz: number) {
 
 export function sumLogs(logs: FoodLog[]) {
   return logs.reduce(
-    (a, l) => ({ calories: a.calories + l.calories, protein: a.protein + l.protein, carbs: a.carbs + l.carbs, fat: a.fat + l.fat }),
-    { calories: 0, protein: 0, carbs: 0, fat: 0 },
+    (a, l) => ({ calories: a.calories + l.calories, protein: a.protein + l.protein, carbs: a.carbs + l.carbs, fat: a.fat + l.fat, fiber: a.fiber + (l.fiber ?? 0) }),
+    { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 },
   );
 }
 
@@ -156,3 +157,6 @@ export function defaultMealForNow(meals: string[]) {
   const pick = h < 10.5 ? 0 : h < 15 ? 1 : h < 21 ? 2 : 3;
   return meals[Math.min(pick, meals.length - 1)] ?? meals[0] ?? 'Snacks';
 }
+
+/** Daily fiber target: the profile's own value, else 14 g per 1,000 kcal (a common dietary guideline). */
+export const fiberTarget = (p?: { fiberG?: number | null; calorieTarget?: number } | null) => p?.fiberG ?? Math.round(((p?.calorieTarget ?? 2200) / 1000) * 14);

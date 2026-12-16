@@ -117,7 +117,7 @@ export async function loadDemoData(weeks = 8) {
       for (let k = 0; k < count; k++) {
         const [name, cal, p, c, f] = pick(m.items);
         const sv = Math.round(scale * 4) / 4 || 1;
-        logs.push({ id: did(), date, meal: m.meal, foodId: null, name, servings: sv, calories: Math.round(cal * sv), protein: Math.round(p * sv), carbs: Math.round(c * sv), fat: Math.round(f * sv), source: 'manual', createdAt: `${date}T12:00:00.000Z` });
+        logs.push({ id: did(), date, meal: m.meal, foodId: null, name, servings: sv, calories: Math.round(cal * sv), protein: Math.round(p * sv), carbs: Math.round(c * sv), fat: Math.round(f * sv), fiber: Math.round(c * 0.12 * sv), source: 'manual', createdAt: `${date}T12:00:00.000Z` });
       }
     }
   }

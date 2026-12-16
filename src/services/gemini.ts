@@ -197,6 +197,7 @@ export interface ParsedFood {
   protein: number;
   carbs: number;
   fat: number;
+  fiber: number;
 }
 
 const FOOD_SCHEMA = {
@@ -213,8 +214,9 @@ const FOOD_SCHEMA = {
           protein: { type: 'NUMBER', description: 'grams' },
           carbs: { type: 'NUMBER', description: 'grams' },
           fat: { type: 'NUMBER', description: 'grams' },
+          fiber: { type: 'NUMBER', description: 'dietary fiber, grams' },
         },
-        required: ['name', 'servingDesc', 'calories', 'protein', 'carbs', 'fat'],
+        required: ['name', 'servingDesc', 'calories', 'protein', 'carbs', 'fat', 'fiber'],
       },
     },
   },
@@ -222,7 +224,7 @@ const FOOD_SCHEMA = {
 };
 
 const FOOD_SYSTEM =
-  'You are a nutrition estimator. Split the meal into separate food items with realistic portion sizes and estimate calories and macros (grams) for the whole portion of each item, using USDA-style averages. If a portion is unspecified, assume a typical single serving. Be conservative and realistic. Return only JSON.';
+  'You are a nutrition estimator. Split the meal into separate food items with realistic portion sizes and estimate calories, macros and dietary fiber (grams) for the whole portion of each item, using USDA-style averages. If a portion is unspecified, assume a typical single serving. Be conservative and realistic. Return only JSON.';
 
 export async function parseFoodText(text: string): Promise<ParsedFood[]> {
   const r = await generateJSON<{ items: ParsedFood[] }>({
@@ -249,4 +251,5 @@ const cleanFood = (f: ParsedFood): ParsedFood => ({
   protein: Math.max(0, Math.round((Number(f.protein) || 0) * 10) / 10),
   carbs: Math.max(0, Math.round((Number(f.carbs) || 0) * 10) / 10),
   fat: Math.max(0, Math.round((Number(f.fat) || 0) * 10) / 10),
+  fiber: Math.max(0, Math.round((Number(f.fiber) || 0) * 10) / 10),
 });

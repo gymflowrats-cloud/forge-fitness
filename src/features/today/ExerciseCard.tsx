@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Stepper } from '../../components/Controls';
 import { celebrate } from '../../components/Celebrate';
 import { SetOptionsSheet } from './SetOptionsSheet';
+import { HistoryChip } from './ExerciseHistory';
 import { toast } from '../../components/Feedback';
 import { BottomSheet, ConfirmSheet } from '../../components/Sheet';
 import { db } from '../../db/db';
@@ -140,6 +141,7 @@ export function ExerciseCard({
           <div className="text-[13px] text-muted mt-1.5 truncate">
             {last.length ? `Last time: ${describeSets(last, type, units)}` : 'First time — no history yet'}
           </div>
+          <HistoryChip exercise={exercise} units={units} />
         </div>
         <button aria-label="Exercise options" className="btn-ghost -mr-2 -mt-1 text-muted" onClick={() => setMenu(true)}>
           <MoreHorizontal size={22} />

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { fiberTarget } from '../../db/food';
 import { Field, NumberInput, SegmentedControl } from '../../components/Controls';
 import { toast } from '../../components/Feedback';
 import { setSetting } from '../../db/settings';
@@ -90,6 +91,9 @@ export default function ProfileSettings() {
             <Field label="Carbs (g)"><NumberInput value={draft.carbsG} onChange={(v) => set('carbsG', v ?? 0)} decimal={false} /></Field>
             <Field label="Fat (g)"><NumberInput value={draft.fatG} onChange={(v) => set('fatG', v ?? 0)} decimal={false} /></Field>
           </div>
+          <Field label="Fiber (g)" hint={`Leave empty for the guideline of 14 g per 1,000 kcal (${fiberTarget({ calorieTarget: draft.calorieTarget })} g).`}>
+            <NumberInput value={draft.fiberG ?? null} onChange={(v) => setDraft({ ...draft, fiberG: v })} decimal={false} placeholder={String(fiberTarget({ calorieTarget: draft.calorieTarget }))} />
+          </Field>
           <div className="text-xs text-muted">Macros = {draft.proteinG * 4 + draft.carbsG * 4 + draft.fatG * 9} kcal</div>
         </div>
         <Field label="Weekly check-in day">

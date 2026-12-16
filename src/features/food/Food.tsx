@@ -9,7 +9,7 @@ import { DateNav, Fab, Page, PageTitle } from '../../components/Layout';
 import { Ring } from '../../components/Ring';
 import { BottomSheet } from '../../components/Sheet';
 import { db } from '../../db/db';
-import { addWater, copyMealFromYesterday, defaultMealForNow, saveCombo, sumLogs } from '../../db/food';
+import { addWater, copyMealFromYesterday, defaultMealForNow, fiberTarget, saveCombo, sumLogs } from '../../db/food';
 import type { FoodLog } from '../../db/types';
 import { useProfile, useSettings } from '../../hooks/useData';
 import { shiftKey, todayKey } from '../../lib/dates';
@@ -67,6 +67,7 @@ export default function Food() {
     { k: 'Protein', v: t.protein, g: p?.proteinG ?? 150 },
     { k: 'Carbs', v: t.carbs, g: p?.carbsG ?? 200 },
     { k: 'Fat', v: t.fat, g: p?.fatG ?? 70 },
+    { k: 'Fiber', v: t.fiber, g: fiberTarget(p) },
   ];
 
   return (
@@ -86,12 +87,12 @@ export default function Food() {
             <div className="text-white/75 text-[15px]">of {fmtInt(goal)} kcal goal</div>
           </div>
         </div>
-        <div className="mt-5 grid grid-cols-3 gap-4">
+        <div className="mt-5 grid grid-cols-4 gap-3">
           {macros.map((m) => (
             <div key={m.k} className="min-w-0">
               <div className="text-[13px] text-white/70">{m.k}</div>
-              <div className="text-[16px] font-bold tabular">
-                {Math.round(m.v)}<span className="text-white/60 text-[13px]"> / {m.g}g</span>
+              <div className="text-[15px] font-bold tabular whitespace-nowrap">
+                {Math.round(m.v)}<span className="text-white/60 text-[12px]">/{m.g}g</span>
               </div>
               <ProgressBar light value={m.v} max={m.g} className="mt-1.5 !h-1.5" />
             </div>
@@ -118,13 +119,19 @@ export default function Food() {
       <div className="mt-4 space-y-4">
         {meals.map((m) => {
           const items = logs.filter((l) => l.meal === m).sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''));
-          const kcal = items.reduce((a, l) => a + l.calories, 0);
+          const mt = sumLogs(items);
           return (
             <section key={m} className="card overflow-hidden">
               <div className="flex items-center justify-between pl-5 pr-2 pt-3 pb-1">
                 <div>
                   <h3 className="text-[18px] font-extrabold">{m}</h3>
-                  <div className="text-[13px] text-muted">{items.length ? `${fmtInt(kcal)} kcal` : 'Nothing yet'}</div>
+                  {items.length ? (
+                    <div className="text-[13px] text-muted tabular">
+                      <b className="text-ink">{fmtInt(mt.calories)} kcal</b> · P {Math.round(mt.protein)} · C {Math.round(mt.carbs)} · F {Math.round(mt.fat)} · Fiber {Math.round(mt.fiber)}g
+                    </div>
+                  ) : (
+                    <div className="text-[13px] text-muted">Nothing yet</div>
+                  )}
                 </div>
                 <div className="flex">
                   <button aria-label={`${m} options`} className="btn-ghost text-muted" onClick={() => setMenuMeal(m)}><MoreHorizontal size={22} /></button>
@@ -137,7 +144,7 @@ export default function Food() {
                     <div key={l.id} className="flex items-center gap-3 pl-5 pr-2 py-2.5">
                       <button className="flex-1 min-w-0 text-left" onClick={() => setEditing(l)}>
                         <div className="font-semibold truncate">{l.name}{l.source !== 'manual' && <span className="ml-1.5 text-[10px] font-bold uppercase text-primary bg-soft rounded px-1.5 py-0.5 align-middle">{l.source}</span>}</div>
-                        <div className="text-[13px] text-muted truncate">{l.servings !== 1 ? `${l.servings} × · ` : ''}P{Math.round(l.protein)} · C{Math.round(l.carbs)} · F{Math.round(l.fat)}</div>
+                        <div className="text-[13px] text-muted truncate">{l.servings !== 1 ? `${l.servings} × · ` : ''}P{Math.round(l.protein)} · C{Math.round(l.carbs)} · F{Math.round(l.fat)}{l.fiber ? ` · Fb${Math.round(l.fiber)}` : ''}</div>
                       </button>
                       <div className="font-bold tabular">{fmtInt(l.calories)}</div>
                       <button
@@ -232,10 +239,10 @@ function EditLogSheet({ log, onClose }: { log: FoodLog | null; onClose: () => vo
   const [draft, setDraft] = useState<FoodLog | null>(null);
   if (log && (!draft || draft.id !== log.id)) setDraft(log);
   if (!log || !draft) return null;
-  const per = (k: 'calories' | 'protein' | 'carbs' | 'fat') => (log.servings ? log[k] / log.servings : log[k]);
+  const per = (k: 'calories' | 'protein' | 'carbs' | 'fat' | 'fiber') => (log.servings ? (log[k] ?? 0) / log.servings : log[k] ?? 0);
   const setServings = (v: number | null) => {
     const n = v ?? 1;
-    setDraft({ ...draft, servings: n, calories: Math.round(per('calories') * n), protein: Math.round(per('protein') * n * 10) / 10, carbs: Math.round(per('carbs') * n * 10) / 10, fat: Math.round(per('fat') * n * 10) / 10 });
+    setDraft({ ...draft, servings: n, calories: Math.round(per('calories') * n), protein: Math.round(per('protein') * n * 10) / 10, carbs: Math.round(per('carbs') * n * 10) / 10, fat: Math.round(per('fat') * n * 10) / 10, fiber: Math.round(per('fiber') * n * 10) / 10 });
   };
   return (
     <BottomSheet open onClose={onClose} title="Edit entry" footer={<button className="btn-primary" onClick={async () => { await db.foodLogs.put(draft); onClose(); }}>Save</button>}>
@@ -245,11 +252,11 @@ function EditLogSheet({ log, onClose }: { log: FoodLog | null; onClose: () => vo
           <span className="font-semibold">Servings</span>
           <Stepper value={draft.servings} onChange={setServings} step={0.5} min={0.25} decimals={2} label="servings" />
         </div>
-        <div className="grid grid-cols-4 gap-2">
-          {(['calories', 'protein', 'carbs', 'fat'] as const).map((k) => (
+        <div className="grid grid-cols-5 gap-1.5">
+          {(['calories', 'protein', 'carbs', 'fat', 'fiber'] as const).map((k) => (
             <label key={k} className="block">
               <span className="text-[11px] font-bold uppercase text-muted">{k === 'calories' ? 'kcal' : k}</span>
-              <NumberInput value={draft[k]} onChange={(v) => setDraft({ ...draft, [k]: v ?? 0 })} className="w-full h-12 rounded-xl bg-card border border-line text-center font-bold tabular outline-none focus:border-primary" />
+              <NumberInput value={draft[k] ?? 0} onChange={(v) => setDraft({ ...draft, [k]: v ?? 0 })} className="w-full h-12 rounded-xl bg-card border border-line text-center font-bold tabular outline-none focus:border-primary" />
             </label>
           ))}
         </div>

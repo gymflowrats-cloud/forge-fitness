@@ -124,7 +124,7 @@ export async function exportCSV(kind: 'workouts' | 'food' | 'body', units: Units
       })
       .sort((a, b) => String(a.date).localeCompare(String(b.date)) || Number(a.exercise_order) - Number(b.exercise_order) || Number(a.set) - Number(b.set));
   } else if (kind === 'food') {
-    rows = (await db.foodLogs.toArray()).sort((a, b) => a.date.localeCompare(b.date)).map(({ date, meal, name, servings, calories, protein, carbs, fat, source }) => ({ date, meal, name, servings, calories, protein_g: protein, carbs_g: carbs, fat_g: fat, source }));
+    rows = (await db.foodLogs.toArray()).sort((a, b) => a.date.localeCompare(b.date)).map(({ date, meal, name, servings, calories, protein, carbs, fat, fiber, source }) => ({ date, meal, name, servings, calories, protein_g: protein, carbs_g: carbs, fat_g: fat, fiber_g: fiber ?? '', source }));
   } else {
     const [weights, ms] = await Promise.all([db.bodyWeights.toArray(), db.measurements.toArray()]);
     const dates = [...new Set([...weights.map((w) => w.date), ...ms.map((m) => m.date)])].sort();

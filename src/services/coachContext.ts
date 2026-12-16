@@ -1,4 +1,5 @@
 // Builds a compact JSON summary of the user's data for the AI coach (never raw dumps).
+import { fiberTarget } from '../db/food';
 import { db } from '../db/db';
 import { adherence, e1rm, movingAverage, totalVolume, weeklyRate } from '../lib/calc';
 import { WEEKDAYS_SHORT, shiftKey, todayKey, weekdayOf } from '../lib/dates';
@@ -87,11 +88,12 @@ export async function buildCoachContext() {
   const mPick = (m?: (typeof measurements)[number]) =>
     m ? { date: m.date, ...Object.fromEntries(MEASUREMENT_KEYS.filter((k) => m[k] != null).map((k) => [k, k === 'bodyFat' ? m[k] : r1(toDispL(m[k], u))])) } : null;
 
-  const days = new Map<string, { c: number; p: number }>();
+  const days = new Map<string, { c: number; p: number; fb: number }>();
   for (const l of foodLogs) {
-    const d = days.get(l.date) ?? { c: 0, p: 0 };
+    const d = days.get(l.date) ?? { c: 0, p: 0, fb: 0 };
     d.c += l.calories;
     d.p += l.protein;
+    d.fb += l.fiber ?? 0;
     days.set(l.date, d);
   }
   const dl = [...days.values()];
@@ -103,7 +105,7 @@ export async function buildCoachContext() {
     profile: profile && {
       name: profile.name, sex: profile.sex, age: new Date().getFullYear() - profile.birthYear, heightIn: r1(profile.heightIn), goal: profile.goal,
       activity: profile.activityLevel, goalWeight: W(profile.goalWeight),
-      targets: { calories: profile.calorieTarget, proteinG: profile.proteinG, carbsG: profile.carbsG, fatG: profile.fatG },
+      targets: { calories: profile.calorieTarget, proteinG: profile.proteinG, carbsG: profile.carbsG, fatG: profile.fatG, fiberG: fiberTarget(profile) },
     },
     routine,
     training_last_4_weeks: {
@@ -125,7 +127,7 @@ export async function buildCoachContext() {
           .map((w) => ({ date: w.date, steps: w.steps, kcalBurned: w.caloriesOut, restingHr: w.restingHr, hrvMs: w.hrvMs, sleepMin: w.sleepMin }))
       : 'not connected',
     nutrition_last_4_weeks: {
-      daysLogged: dl.length, avgCalories: avg(dl.map((d) => d.c)), avgProteinG: avg(dl.map((d) => d.p)),
+      daysLogged: dl.length, avgCalories: avg(dl.map((d) => d.c)), avgProteinG: avg(dl.map((d) => d.p)), avgFiberG: avg(dl.map((d) => d.fb)),
       daysProteinTargetHit: profile ? dl.filter((d) => d.p >= profile.proteinG * 0.95).length : null,
     },
   };

@@ -8,6 +8,7 @@ import type { Exercise, ExerciseType, SessionExercise, SetType, WorkoutSet } fro
 import { addSet, applyToOpenWorkingSets, toggleSetComplete, toggleSupersetWithNext, updateSet } from '../../db/workouts';
 import { suggestNext } from '../../lib/progression';
 import { PlateSheet } from './PlateSheet';
+import { HistoryChip } from './ExerciseHistory';
 import { SetOptionsSheet } from './SetOptionsSheet';
 import { fmtNum } from '../../lib/format';
 import { dUnit, fromDispD, fromDispW, toDispD, toDispW, wUnit, type Units } from '../../lib/units';
@@ -249,6 +250,7 @@ export function FocusLogger({
                 {current.targetRepsMin ? <span className="text-muted">Target {current.targetRepsMin === current.targetRepsMax || !current.targetRepsMax ? current.targetRepsMin : `${current.targetRepsMin}–${current.targetRepsMax}`} reps</span> : null}
               </div>
               <div className="text-[13px] text-muted mt-1 truncate">{last.length ? `Last time: ${describeSets(last, type, units)}` : 'First time — no history yet'}</div>
+              <HistoryChip exercise={ex} units={units} />
             </div>
             <button
               aria-label={group ? 'Unlink superset' : 'Superset with next exercise'}

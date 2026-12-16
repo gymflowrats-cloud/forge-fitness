@@ -68,13 +68,14 @@ interface Row {
   protein: number | null;
   carbs: number | null;
   fat: number | null;
+  fiber: number | null;
   servings: number;
   servingDesc: string;
   foodId: string | null;
   macros: boolean;
 }
 let rowKey = 0;
-const emptyRow = (): Row => ({ key: ++rowKey, name: '', calories: null, protein: null, carbs: null, fat: null, servings: 1, servingDesc: '1 serving', foodId: null, macros: false });
+const emptyRow = (): Row => ({ key: ++rowKey, name: '', calories: null, protein: null, carbs: null, fat: null, fiber: null, servings: 1, servingDesc: '1 serving', foodId: null, macros: false });
 
 /** Log several foods at once, each with its own calories (and optional macros). Typing a name suggests foods you've logged before. */
 function ItemsAdd({ date, meal, onDone }: { date: string; meal: string; onDone: () => void }) {
@@ -101,10 +102,10 @@ function ItemsAdd({ date, meal, onDone }: { date: string; meal: string; onDone: 
     results.forEach((res, i) => {
       const r = todo[i]!;
       if (res.status !== 'fulfilled' || !res.value.length) { failed++; return; }
-      const sum = res.value.reduce((a, x) => ({ calories: a.calories + x.calories, protein: a.protein + x.protein, carbs: a.carbs + x.carbs, fat: a.fat + x.fat }), { calories: 0, protein: 0, carbs: 0, fat: 0 });
+      const sum = res.value.reduce((a, x) => ({ calories: a.calories + x.calories, protein: a.protein + x.protein, carbs: a.carbs + x.carbs, fat: a.fat + x.fat, fiber: a.fiber + (x.fiber ?? 0) }), { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 });
       const scale = r.calories && sum.calories ? r.calories / sum.calories : 1;
       const one = (n: number) => Math.round(n * scale * 10) / 10;
-      set(r.key, { calories: r.calories ?? Math.round(sum.calories), protein: one(sum.protein), carbs: one(sum.carbs), fat: one(sum.fat), macros: true, servingDesc: res.value.length === 1 ? res.value[0]!.servingDesc : r.servingDesc });
+      set(r.key, { calories: r.calories ?? Math.round(sum.calories), protein: one(sum.protein), carbs: one(sum.carbs), fat: one(sum.fat), fiber: one(sum.fiber), macros: true, servingDesc: res.value.length === 1 ? res.value[0]!.servingDesc : r.servingDesc });
     });
     setAiBusy(new Set());
     if (failed) {
@@ -125,7 +126,7 @@ function ItemsAdd({ date, meal, onDone }: { date: string; meal: string; onDone: 
     if (!valid.length) return toast('Enter calories for at least one item', 'error');
     for (const [i, r] of valid.entries()) {
       await logFood(date, meal, {
-        name: r.name.trim() || `Item ${i + 1}`, calories: r.calories ?? 0, protein: r.protein ?? 0, carbs: r.carbs ?? 0, fat: r.fat ?? 0,
+        name: r.name.trim() || `Item ${i + 1}`, calories: r.calories ?? 0, protein: r.protein ?? 0, carbs: r.carbs ?? 0, fat: r.fat ?? 0, fiber: r.fiber ?? 0,
         servings: r.servings, servingDesc: r.servingDesc, foodId: r.foodId,
       }, 'manual', fav);
     }
@@ -169,7 +170,7 @@ function ItemsAdd({ date, meal, onDone }: { date: string; meal: string; onDone: 
                   <button
                     key={f.id}
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => set(r.key, { name: f.name, calories: f.calories, protein: f.protein, carbs: f.carbs, fat: f.fat, servingDesc: f.servingDesc, foodId: f.id })}
+                    onClick={() => set(r.key, { name: f.name, calories: f.calories, protein: f.protein, carbs: f.carbs, fat: f.fat, fiber: f.fiber ?? null, servingDesc: f.servingDesc, foodId: f.id })}
                     className="rounded-full bg-accent/15 px-3 min-h-[34px] text-[13px] font-semibold"
                   >
                     {f.name} · {f.calories}
@@ -193,10 +194,10 @@ function ItemsAdd({ date, meal, onDone }: { date: string; meal: string; onDone: 
               </button>
             </div>
             {r.macros && (
-              <div className="grid grid-cols-3 gap-2">
-                {(['protein', 'carbs', 'fat'] as const).map((k) => (
+              <div className="grid grid-cols-4 gap-2">
+                {(['protein', 'carbs', 'fat', 'fiber'] as const).map((k) => (
                   <label key={k} className="block">
-                    <span className="text-[11px] font-bold uppercase text-muted">{k[0]!.toUpperCase()} g</span>
+                    <span className="text-[11px] font-bold uppercase text-muted">{k === 'fiber' ? 'Fiber' : k[0]!.toUpperCase()} g</span>
                     <NumberInput value={r[k]} onChange={(v) => set(r.key, { [k]: v })} placeholder="0" className="w-full h-11 rounded-xl bg-track/70 text-center font-bold tabular outline-none focus:ring-2 focus:ring-accent" />
                   </label>
                 ))}
@@ -235,12 +236,13 @@ function TotalAdd({ date, meal, onDone }: { date: string; meal: string; onDone: 
   const [p, setP] = useState<number | null>(null);
   const [c, setC] = useState<number | null>(null);
   const [f, setF] = useState<number | null>(null);
+  const [fb, setFb] = useState<number | null>(null);
   const [serving, setServing] = useState('');
   const [servings, setServings] = useState<number | null>(1);
   const [fav, setFav] = useState(false);
   const save = async () => {
     if (!cal && cal !== 0) return toast('Enter calories', 'error');
-    await logFood(date, meal, { name: name || 'Quick add', calories: cal, protein: p ?? 0, carbs: c ?? 0, fat: f ?? 0, servings: servings ?? 1, servingDesc: serving || '1 serving' }, 'manual', fav);
+    await logFood(date, meal, { name: name || 'Quick add', calories: cal, protein: p ?? 0, carbs: c ?? 0, fat: f ?? 0, fiber: fb ?? 0, servings: servings ?? 1, servingDesc: serving || '1 serving' }, 'manual', fav);
     toast(`Logged ${name || 'food'} · ${Math.round(cal * (servings ?? 1))} kcal`, 'success');
     onDone();
   };
@@ -260,10 +262,11 @@ function TotalAdd({ date, meal, onDone }: { date: string; meal: string; onDone: 
       <Field label="Name">
         <input className="input" placeholder="e.g. Chicken burrito bowl" value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-4 gap-2">
         <Field label="Protein g"><NumberInput value={p} onChange={setP} placeholder="0" /></Field>
         <Field label="Carbs g"><NumberInput value={c} onChange={setC} placeholder="0" /></Field>
         <Field label="Fat g"><NumberInput value={f} onChange={setF} placeholder="0" /></Field>
+        <Field label="Fiber g"><NumberInput value={fb} onChange={setFb} placeholder="0" /></Field>
       </div>
       <div className="grid grid-cols-[1fr_auto] gap-3 items-end">
         <Field label="Serving (optional)"><input className="input" placeholder="1 bowl" value={serving} onChange={(e) => setServing(e.target.value)} /></Field>
@@ -290,7 +293,7 @@ function FoodRow({ f, count, onAdd, onMinus, onStar }: { f: Food; count: number;
       <button className="flex-1 min-w-0 text-left py-1" onClick={onAdd}>
         <div className="font-bold truncate">{f.name}</div>
         <div className="text-[13px] text-muted truncate">
-          <span className="font-semibold text-ink tabular">{f.calories} kcal</span> · {f.servingDesc}{f.protein ? ` · P${f.protein}` : ''}
+          <span className="font-semibold text-ink tabular">{f.calories} kcal</span> · {f.servingDesc}{f.protein ? ` · P${f.protein}` : ''}{f.fiber ? ` · Fiber ${f.fiber}` : ''}
         </div>
       </button>
       <button aria-label={f.isFavorite ? `Unstar ${f.name}` : `Star ${f.name}`} className="btn-ghost !min-w-[36px]" onClick={onStar}>
@@ -484,10 +487,10 @@ function AIAdd({ date, meal, onDone }: { date: string; meal: string; onDone: () 
                 <button aria-label="Remove item" className="btn-ghost text-muted -mr-2" onClick={() => setItems(items.filter((_, j) => j !== i))}><Trash2 size={18} /></button>
               </div>
               <input className="w-full bg-transparent text-[14px] text-muted outline-none" value={it.servingDesc} onChange={(e) => update(i, { servingDesc: e.target.value })} aria-label="Serving" />
-              <div className="grid grid-cols-4 gap-2">
-                {(['calories', 'protein', 'carbs', 'fat'] as const).map((k) => (
+              <div className="grid grid-cols-5 gap-1.5">
+                {(['calories', 'protein', 'carbs', 'fat', 'fiber'] as const).map((k) => (
                   <label key={k} className="block">
-                    <span className="text-[11px] font-bold uppercase text-muted">{k === 'calories' ? 'kcal' : k[0]!.toUpperCase() + ' g'}</span>
+                    <span className="text-[11px] font-bold uppercase text-muted">{k === 'calories' ? 'kcal' : k === 'fiber' ? 'Fib g' : k[0]!.toUpperCase() + ' g'}</span>
                     <NumberInput value={it[k]} onChange={(v) => update(i, { [k]: v ?? 0 })} className="w-full h-11 rounded-xl bg-track/70 text-center font-bold tabular outline-none focus:ring-2 focus:ring-primary" />
                   </label>
                 ))}

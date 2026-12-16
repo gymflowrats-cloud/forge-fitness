@@ -22,6 +22,8 @@ export interface Profile {
   proteinG: number;
   carbsG: number;
   fatG: number;
+  /** Daily fiber target; null/undefined = 14 g per 1,000 kcal. */
+  fiberG?: number | null;
   goalWeight: number | null; // lb
   startWeight: number | null; // lb
   checkInDay: number; // 0-6
@@ -117,6 +119,8 @@ export interface Food {
   protein: number;
   carbs: number;
   fat: number;
+  /** grams; optional because older entries have none */
+  fiber?: number;
   isFavorite: boolean;
   lastUsedAt: string | null;
 }
@@ -132,6 +136,7 @@ export interface FoodLog {
   protein: number;
   carbs: number;
   fat: number;
+  fiber?: number;
   source: 'manual' | 'ai' | 'photo';
   createdAt?: string;
 }
