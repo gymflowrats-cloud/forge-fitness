@@ -16,3 +16,12 @@ ALLOWED_ORIGIN = "https://gymflowrats-cloud.github.io,http://localhost:5173"
 [[kv_namespaces]]
 binding = "SUBS"
 id = "c90a91b86df84548a52e36ea3d1d13c4"
+
+# Rest-timer alerts: one tiny Durable Object per phone with an alarm at the exact end of the rest (free plan, SQLite).
+[[durable_objects.bindings]]
+name = "REST"
+class_name = "RestTimer"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RestTimer"]

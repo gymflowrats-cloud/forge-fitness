@@ -37,6 +37,8 @@ export interface AppSettings {
   /** Meal name → "HH:MM" ('' = off). Missing meals use defaultMealTime(). */
   mealTimes: Record<string, string>;
   lastPushSync: string | null;
+  /** Push alert when a rest ends while the phone is locked or Forge is in the background. */
+  restAlerts: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -67,6 +69,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   mealReminders: false,
   mealTimes: {},
   lastPushSync: null,
+  restAlerts: false,
 };
 
 const DEFAULT_MEAL_TIMES: Record<string, string> = { breakfast: '08:30', lunch: '13:00', snack: '16:30', snacks: '16:30', dinner: '20:00' };

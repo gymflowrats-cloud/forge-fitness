@@ -83,7 +83,7 @@ export default function SettingsHome() {
         </div>
         <div className="card divide-y divide-line overflow-hidden">
           <Row to="/settings/preferences" icon={<Palette size={20} />} title="Units, theme & logging" sub={`${p?.units === 'metric' ? 'kg / cm' : 'lb / in'} · ${s.theme} theme`} />
-          <Row to="/settings/reminders" icon={<BellRing size={20} />} title="Meal reminders" sub={s.mealReminders ? `On · ${Object.values(effectiveMealTimes(s.meals, s.mealTimes)).join(', ')}` : 'Off'} />
+          <Row to="/settings/reminders" icon={<BellRing size={20} />} title="Notifications" sub={[s.mealReminders && `Meals ${Object.values(effectiveMealTimes(s.meals, s.mealTimes)).join(', ')}`, s.restAlerts && 'Rest timer'].filter(Boolean).join(' · ') || 'Meal reminders, rest timer alerts'} />
           <Row to="/settings/health" icon={<HeartPulse size={20} />} title="Fitbit (Google Health)" sub={s.lastHealthSync ? `Last sync ${new Date(s.lastHealthSync).toLocaleString()}` : 'Steps, calories, heart rate, sleep'} />
           <Row to="/settings/ai" icon={<Sparkles size={20} />} title="AI coach (Gemini)" sub={s.geminiKey || s.proxyUrl ? `Connected · ${s.geminiModel}` : 'Not set up'} />
           <Row to="/settings/backup" icon={<Database size={20} />} title="Backup & export" sub={s.lastBackupAt ? `Last backup ${new Date(s.lastBackupAt).toLocaleDateString()}` : 'Never backed up'} />

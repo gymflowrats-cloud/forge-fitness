@@ -5,7 +5,8 @@ import { AlertRow, toast } from '../../components/Feedback';
 import { BackHeader, Page } from '../../components/Layout';
 import { defaultMealTime, setSetting } from '../../db/settings';
 import { useSettings } from '../../hooks/useData';
-import { disableReminders, enableReminders, pushStatus, sendTestReminder, syncReminders } from '../../services/push';
+import { disableReminders, disableRestAlerts, enableReminders, enableRestAlerts, pushStatus, sendTestReminder, syncReminders } from '../../services/push';
+import { Timer } from 'lucide-react';
 
 const fmt12 = (t: string) => {
   const [h, m] = t.split(':').map(Number);
@@ -14,7 +15,7 @@ const fmt12 = (t: string) => {
 
 export default function RemindersSettings() {
   const s = useSettings();
-  const [busy, setBusy] = useState<'toggle' | 'test' | null>(null);
+  const [busy, setBusy] = useState<'toggle' | 'test' | 'rest' | null>(null);
   const status = pushStatus();
   const syncTimer = useRef<number | undefined>(undefined);
   const timeOf = (m: string) => (m in s.mealTimes ? s.mealTimes[m]! : defaultMealTime(m) ?? '');
@@ -45,6 +46,21 @@ export default function RemindersSettings() {
     }
   }
 
+  async function toggleRest(on: boolean) {
+    setBusy('rest');
+    try {
+      if (on) {
+        await enableRestAlerts();
+        toast('Rest alerts on. Lock your phone during a rest to try it.', 'success');
+      } else await disableRestAlerts();
+    } catch (e) {
+      const code = (e as Error).message;
+      toast(code === 'denied' ? 'Notifications are blocked. Allow them for Forge in your phone settings.' : code === 'needs_install' ? 'Add Forge to your Home Screen first.' : `Couldn't turn on rest alerts: ${code}`, 'error');
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function setTime(meal: string, t: string) {
     await setSetting('mealTimes', { ...s.mealTimes, [meal]: t });
     if (!s.mealReminders) return;
@@ -56,13 +72,13 @@ export default function RemindersSettings() {
 
   return (
     <Page>
-      <BackHeader title="Meal reminders" />
+      <BackHeader title="Notifications" />
       <div className="space-y-4">
         <div className="rounded-card p-5 text-white hero-surface shadow-float">
           <div className="flex items-center gap-3">
             <div className="h-12 w-12 rounded-[16px] bg-white text-primary flex items-center justify-center"><BellRing size={24} /></div>
             <div className="flex-1 min-w-0">
-              <div className="font-extrabold text-[18px]">{s.mealReminders ? 'Reminders on' : 'Reminders off'}</div>
+              <div className="font-extrabold text-[18px]">{s.mealReminders ? 'Meal reminders on' : 'Meal reminders off'}</div>
               <div className="text-white/75 text-[13px]">A nudge at each meal time to log what you ate</div>
             </div>
             {busy === 'toggle' ? (
@@ -71,6 +87,15 @@ export default function RemindersSettings() {
               <Toggle checked={s.mealReminders} onChange={toggle} label="Meal reminders" />
             )}
           </div>
+        </div>
+
+        <div className="card p-4 flex items-center gap-3">
+          <div className="h-11 w-11 rounded-[14px] bg-soft text-primary flex items-center justify-center shrink-0"><Timer size={22} /></div>
+          <div className="flex-1 min-w-0">
+            <div className="font-bold">Rest timer alerts</div>
+            <div className="text-[13px] text-muted">Lock your phone between sets: you'll get a notification the moment your rest ends.</div>
+          </div>
+          {busy === 'rest' ? <Loader2 className="animate-spin" /> : <Toggle checked={s.restAlerts} onChange={toggleRest} label="Rest timer alerts" />}
         </div>
 
         {status === 'needs_install' && (
@@ -96,6 +121,7 @@ export default function RemindersSettings() {
           </AlertRow>
         )}
 
+        <div className="section-label pt-1">Meal reminder times</div>
         <div className="card divide-y divide-line overflow-hidden">
           {s.meals.map((m) => {
             const t = timeOf(m);
@@ -124,7 +150,7 @@ export default function RemindersSettings() {
           Defaults: breakfast 8:30 am, lunch 1:00 pm, snacks 4:30 pm, dinner 8:00 pm. Change any time; meals added in Settings → Units, theme & logging appear here too.
         </p>
 
-        {s.mealReminders && (
+        {(s.mealReminders || s.restAlerts) && (
           <button
             className="btn-secondary w-full !rounded-btn min-h-[52px]"
             disabled={!!busy}

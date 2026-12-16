@@ -3,7 +3,11 @@
 // Stores, per phone: its push address + meal times + time zone. Nothing else (no food, health or names).
 // A cron trigger runs every 5 minutes and sends "Time to log lunch" to phones whose meal time falls in that slot.
 //
-// Bindings (see wrangler.toml): KV namespace SUBS, var APP_URL, var ALLOWED_ORIGIN, secret VAPID_PRIVATE_JWK.
+// Also: rest-timer alerts. When the phone is locked mid-rest, the app asks for one push at the exact end time;
+// a Durable Object alarm (one per phone) fires it, and the app cancels it if you come back first.
+//
+// Bindings (see wrangler.toml): KV namespace SUBS, Durable Object REST, var APP_URL, var ALLOWED_ORIGIN,
+// secret VAPID_PRIVATE_JWK.
 import { b64u, publicKeyFromJwk, sendPush } from './webpush.js';
 
 const SLOT_MIN = 5;
@@ -118,6 +122,25 @@ export default {
       return json({ ok: true }, 200, cors.headers);
     }
 
+    if (url.pathname === '/rest' || url.pathname === '/rest/cancel') {
+      if (typeof body.endpoint !== 'string') return json({ error: 'endpoint required' }, 400, cors.headers);
+      const key = await keyFor(body.endpoint);
+      const stub = env.REST.get(env.REST.idFromName(key));
+      if (url.pathname === '/rest/cancel') {
+        await stub.fetch('https://rest/cancel', { method: 'POST' });
+        return json({ ok: true }, 200, cors.headers);
+      }
+      const at = Number(body.at);
+      const now = Date.now();
+      if (!Number.isFinite(at) || at < now - 5000 || at > now + 15 * 60000) return json({ error: 'rest must end within 15 minutes' }, 400, cors.headers);
+      const sub = await env.SUBS.get(key, 'json');
+      if (!sub) return json({ error: 'not subscribed' }, 404, cors.headers);
+      const label = typeof body.label === 'string' ? body.label.slice(0, 80) : '';
+      const payload = { title: 'Rest over. Next set!', body: label ? label.replace(/^next: /, 'Next: ') : 'Time for your next set.', url: `${(env.APP_URL || '').replace(/#.*$/, '')}#/today`, tag: 'forge-rest' };
+      await stub.fetch('https://rest/set', { method: 'POST', body: JSON.stringify({ sub, at: Math.max(at, now + 1000), payload }) });
+      return json({ ok: true }, 200, cors.headers);
+    }
+
     if (url.pathname === '/test') {
       if (typeof body.endpoint !== 'string') return json({ error: 'endpoint required' }, 400, cors.headers);
       const sub = await env.SUBS.get(await keyFor(body.endpoint), 'json');
@@ -162,3 +185,29 @@ export default {
     ctx.waitUntil(Promise.allSettled(jobs));
   },
 };
+
+/** One per phone: holds at most one pending rest alert and fires it with an alarm at the exact end time. */
+export class RestTimer {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+  }
+  async fetch(req) {
+    const { pathname } = new URL(req.url);
+    if (pathname === '/cancel') {
+      await this.state.storage.deleteAlarm();
+      await this.state.storage.delete('job');
+      return new Response('ok');
+    }
+    const job = await req.json();
+    await this.state.storage.put('job', job);
+    await this.state.storage.setAlarm(job.at);
+    return new Response('ok');
+  }
+  async alarm() {
+    const job = await this.state.storage.get('job');
+    await this.state.storage.delete('job');
+    if (!job) return;
+    await sendPush(job.sub, job.payload, { ...vapid(this.env), ttl: 120, topic: 'rest' });
+  }
+}

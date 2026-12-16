@@ -1,4 +1,5 @@
-import { Timer, SkipForward } from 'lucide-react';
+import { BellPlus, Timer, SkipForward } from 'lucide-react';
+import { enableRestAlerts, pushStatus } from '../../services/push';
 import { useEffect, useRef } from 'react';
 import { useSettings } from '../../hooks/useData';
 import { useNow } from '../../hooks/useNow';
@@ -38,6 +39,20 @@ export function RestTimerBar() {
             <div className="text-[22px] font-extrabold tabular leading-none">{fmtDuration(left)}</div>
             <div className="text-[12px] text-white/70 truncate">Rest{label ? ` · ${label}` : ''}</div>
           </div>
+          {!settings.restAlerts && pushStatus() === 'ready' && (
+            <button
+              aria-label="Alert me when rest ends, even with the phone locked"
+              className="h-11 w-11 rounded-full bg-accent text-accent-ink flex items-center justify-center shrink-0"
+              onClick={() =>
+                enableRestAlerts().then(
+                  () => toast("Rest alerts on. Lock your phone and you'll be notified when rest ends.", 'success'),
+                  (e: Error) => toast(e.message === 'denied' ? 'Notifications are blocked for Forge in your phone settings.' : "Couldn't turn on rest alerts", 'error'),
+                )
+              }
+            >
+              <BellPlus size={20} />
+            </button>
+          )}
           <button aria-label="Subtract 15 seconds" className="h-11 px-3 rounded-full bg-white/15 font-bold" onClick={() => adjust(-15)}>−15s</button>
           <button aria-label="Add 15 seconds" className="h-11 px-3 rounded-full bg-white/15 font-bold" onClick={() => adjust(15)}>+15s</button>
           <button aria-label="Skip rest" className="h-11 w-11 rounded-full bg-white/15 flex items-center justify-center" onClick={skip}>

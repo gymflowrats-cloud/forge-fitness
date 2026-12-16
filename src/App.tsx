@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Toaster } from './components/Feedback';
@@ -11,7 +11,8 @@ import { getSettings, justOnboarded } from './db/settings';
 import { useSettings } from './hooks/useData';
 import { setLook, setTheme, type Palette } from './lib/theme';
 import { autoSync } from './services/googleHealth';
-import { refreshRemindersOnOpen } from './services/push';
+import { refreshRemindersOnOpen, watchRestAlerts } from './services/push';
+import { useRestTimer } from './features/today/restTimer';
 const Onboarding = lazy(() => import('./features/onboarding/Onboarding'));
 import Today from './features/today/Today';
 import Food from './features/food/Food';
@@ -57,6 +58,12 @@ function Shell({ onboarded }: { onboarded: boolean }) {
   // Pull fresh Fitbit data on open and whenever the app comes back to the foreground.
   useEffect(() => {
     refreshRemindersOnOpen();
+  }, []);
+  // Rest alerts: when the phone locks mid-rest, the push server notifies at the exact end time.
+  const restAlertsOn = useRef(settings.restAlerts);
+  restAlertsOn.current = settings.restAlerts;
+  useEffect(() => {
+    watchRestAlerts(() => useRestTimer.getState(), () => restAlertsOn.current);
   }, []);
   useEffect(() => {
     autoSync();

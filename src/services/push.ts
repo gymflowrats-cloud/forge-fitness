@@ -38,36 +38,103 @@ async function currentSubscription(create: boolean): Promise<PushSubscription | 
   return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(config.publicKey) });
 }
 
-/** Ask for permission (must be called from a tap), subscribe and register the schedule. */
-export async function enableReminders(): Promise<void> {
+let endpoint: string | null = null; // cached so the lock-screen handler can send without awaiting the service worker
+
+/** Ask for permission (must be called from a tap) and subscribe this phone. */
+async function ensureSubscribed(): Promise<void> {
   const status = pushStatus();
   if (status !== 'ready') throw new Error(status);
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') throw new Error('denied');
   await syncReminders(true);
-  await setSetting('mealReminders', true);
 }
 
-/** Send the current meal times + time zone to the server (after enabling, or when times change). */
+export async function enableReminders(): Promise<void> {
+  await setSetting('mealReminders', true);
+  try {
+    await ensureSubscribed();
+  } catch (e) {
+    await setSetting('mealReminders', false);
+    throw e;
+  }
+}
+
+export async function enableRestAlerts(): Promise<void> {
+  await setSetting('restAlerts', true);
+  try {
+    await ensureSubscribed();
+  } catch (e) {
+    await setSetting('restAlerts', false);
+    throw e;
+  }
+}
+
+/** Send the current meal times (none if meal reminders are off) + time zone to the server. */
 export async function syncReminders(create = false): Promise<void> {
   const s = await getSettings();
   const sub = await currentSubscription(create);
   if (!sub) throw new Error('not_subscribed');
+  endpoint = sub.endpoint;
   await post('/subscribe', {
     subscription: sub.toJSON(),
     tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    times: effectiveMealTimes(s.meals, s.mealTimes),
+    times: s.mealReminders ? effectiveMealTimes(s.meals, s.mealTimes) : {},
   });
   await setSetting('lastPushSync', new Date().toISOString());
 }
 
-export async function disableReminders(): Promise<void> {
-  await setSetting('mealReminders', false);
+/** Unsubscribe the phone once neither meal reminders nor rest alerts need it. */
+async function releaseIfUnused() {
+  const s = await getSettings();
   if (pushStatus() === 'not_configured' || !('serviceWorker' in navigator)) return;
+  if (s.mealReminders || s.restAlerts) {
+    await syncReminders().catch(() => {});
+    return;
+  }
   const sub = await currentSubscription(false);
   if (!sub) return;
   await post('/unsubscribe', { endpoint: sub.endpoint }).catch(() => {});
   await sub.unsubscribe().catch(() => {});
+  endpoint = null;
+}
+
+export async function disableReminders(): Promise<void> {
+  await setSetting('mealReminders', false);
+  await releaseIfUnused();
+}
+
+export async function disableRestAlerts(): Promise<void> {
+  await setSetting('restAlerts', false);
+  await releaseIfUnused();
+}
+
+// ---- Rest alerts: schedule on leaving the app mid-rest, cancel on return ----
+let restScheduled = false;
+const beacon = (path: string, body: unknown) =>
+  fetch(config.url.replace(/\/$/, '') + path, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {});
+
+/**
+ * Wire up rest alerts. `getRest` returns the running rest (end time + label) or null.
+ * Uses keepalive requests so they still go out as iOS suspends the page.
+ */
+export function watchRestAlerts(getRest: () => { endsAt: number | null; label: string }, enabled: () => boolean) {
+  if (!('serviceWorker' in navigator) || pushStatus() === 'not_configured') return;
+  navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()).then((sub) => { endpoint = sub?.endpoint ?? null; }).catch(() => {});
+  const onChange = () => {
+    if (!endpoint || !enabled()) return;
+    if (document.visibilityState === 'hidden') {
+      const { endsAt, label } = getRest();
+      if (endsAt && endsAt - Date.now() > 3000) {
+        beacon('/rest', { endpoint, at: endsAt, label });
+        restScheduled = true;
+      }
+    } else if (restScheduled) {
+      restScheduled = false;
+      beacon('/rest/cancel', { endpoint });
+    }
+  };
+  document.addEventListener('visibilitychange', onChange);
+  window.addEventListener('pagehide', onChange);
 }
 
 export async function sendTestReminder(): Promise<void> {
@@ -81,7 +148,7 @@ export async function sendTestReminder(): Promise<void> {
 export async function refreshRemindersOnOpen(): Promise<void> {
   try {
     const s = await getSettings();
-    if (!s.mealReminders || pushStatus() !== 'ready' || Notification.permission !== 'granted') return;
+    if (!(s.mealReminders || s.restAlerts) || pushStatus() !== 'ready' || Notification.permission !== 'granted') return;
     if (s.lastPushSync && Date.now() - Date.parse(s.lastPushSync) < 20 * 3600 * 1000) return;
     await syncReminders(true);
   } catch {

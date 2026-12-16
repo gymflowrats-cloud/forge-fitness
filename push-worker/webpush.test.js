@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { b64u, encryptPayload, publicKeyFromJwk, vapidAuth } from './webpush.js';
-import worker, { cleanTimes, dueMeals, localMinutes, validSubscription } from './worker.js';
+import worker, { RestTimer, cleanTimes, dueMeals, localMinutes, validSubscription } from './worker.js';
 
 const enc = new TextEncoder();
 const concat = (...p) => {
@@ -143,6 +143,63 @@ describe('worker', () => {
     await worker.scheduled({ scheduledTime: Date.UTC(2026, 10, 25, 14, 30) }, env, ctx); // 20:00 IST → Dinner, but gone
     await Promise.all(waits);
     expect(env.SUBS.m.size).toBe(0);
+    fetchMock.mockRestore();
+  });
+});
+
+/** Fake Durable Object namespace: one RestTimer per name, with in-memory storage and a recorded alarm. */
+function fakeREST(env) {
+  const objs = new Map();
+  return {
+    objs,
+    idFromName: (n) => n,
+    get(id) {
+      if (!objs.has(id)) {
+        const data = new Map();
+        const state = { alarm: null, storage: {
+          put: async (k, v) => data.set(k, v), get: async (k) => data.get(k), delete: async (k) => data.delete(k),
+          setAlarm: async (t) => { state.alarm = t; }, deleteAlarm: async () => { state.alarm = null; },
+        } };
+        const obj = new RestTimer(state, env);
+        objs.set(id, { obj, state, data });
+      }
+      const { obj } = objs.get(id);
+      return { fetch: (url, init) => obj.fetch(new Request(url, init)) };
+    },
+  };
+}
+
+describe('rest timer alerts', () => {
+  it('schedules one push at the end of the rest, and cancel removes it', async () => {
+    const { jwk } = await makeVapid();
+    const phone = await makePhone();
+    const env = { SUBS: fakeKV(), VAPID_PRIVATE_JWK: JSON.stringify(jwk), APP_URL: 'https://app.example/forge/', ALLOWED_ORIGIN: 'https://app.example' };
+    env.REST = fakeREST(env);
+    const post = (path, body) => worker.fetch(new Request(`https://w.dev${path}`, { method: 'POST', headers: { Origin: 'https://app.example', 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), env);
+    const endpoint = phone.subscription.endpoint;
+
+    expect((await post('/rest', { endpoint, at: Date.now() + 90_000 })).status).toBe(404); // not subscribed yet
+    await post('/subscribe', { subscription: phone.subscription, tz: 'UTC', times: {} });
+    expect((await post('/rest', { endpoint, at: Date.now() + 60 * 60_000 })).status).toBe(400); // too far ahead
+
+    const at = Date.now() + 90_000;
+    expect((await post('/rest', { endpoint, at, label: 'next: Overhead Press' })).status).toBe(200);
+    const [{ obj, state }] = [...env.REST.objs.values()];
+    expect(state.alarm).toBe(at);
+
+    const sent = [];
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => { sent.push({ url, init }); return new Response(null, { status: 201 }); });
+    await obj.alarm();
+    expect(sent).toHaveLength(1);
+    expect(JSON.parse(await phone.decrypt(new Uint8Array(sent[0].init.body)))).toMatchObject({ title: 'Rest over. Next set!', body: 'Next: Overhead Press', tag: 'forge-rest' });
+    await obj.alarm(); // fires once only
+    expect(sent).toHaveLength(1);
+
+    await post('/rest', { endpoint, at: Date.now() + 60_000 });
+    await post('/rest/cancel', { endpoint });
+    expect(state.alarm).toBeNull();
+    await obj.alarm();
+    expect(sent).toHaveLength(1);
     fetchMock.mockRestore();
   });
 });
