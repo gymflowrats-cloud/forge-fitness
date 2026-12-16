@@ -2,9 +2,10 @@ export type ThemePref = 'system' | 'light' | 'dark';
 
 let mq: MediaQueryList | null = null;
 let current: ThemePref = 'system';
+let forceDark = false; // premium palettes only exist in dark
 
 function apply() {
-  const dark = current === 'dark' || (current === 'system' && !!mq?.matches);
+  const dark = forceDark || current === 'dark' || (current === 'system' && !!mq?.matches);
   document.documentElement.classList.toggle('dark', dark);
   const meta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
   meta?.setAttribute('content', dark ? 'black-translucent' : 'default');
@@ -19,9 +20,10 @@ export function setTheme(pref: ThemePref) {
   apply();
 }
 
-export type Palette = 'forest' | 'amber' | 'terracotta' | 'ocean' | 'plum';
+export type Palette = 'volt' | 'forest' | 'amber' | 'terracotta' | 'ocean' | 'plum';
 
 export const PALETTES: { key: Palette; label: string; sub: string; swatch: [string, string, string] }[] = [
+  { key: 'volt', label: 'Volt (premium)', sub: 'Midnight glass with electric lime', swatch: ['#0B100C', '#C8F646', '#1E2A1C'] },
   { key: 'amber', label: 'Forest + amber', sub: 'Calm green, warm amber actions', swatch: ['#2F4535', '#E0A040', '#F4F1EA'] },
   { key: 'forest', label: 'Forest', sub: 'The original all-green look', swatch: ['#36493B', '#36493B', '#F5F4F0'] },
   { key: 'terracotta', label: 'Terracotta', sub: 'Warm clay, earthy and energetic', swatch: ['#A84B2A', '#C0582F', '#F6EFE6'] },
@@ -36,6 +38,8 @@ export function setLook({ palette, sporty, texture }: { palette: Palette; sporty
   else el.setAttribute('data-palette', palette);
   el.classList.toggle('sporty', sporty);
   el.classList.toggle('flat-hero', !texture);
+  forceDark = palette === 'volt';
+  apply();
   try {
     localStorage.setItem('forge.look', JSON.stringify({ palette, sporty, texture }));
   } catch {
@@ -47,7 +51,7 @@ export function setLook({ palette, sporty, texture }: { palette: Palette; sporty
 export function restoreLook() {
   try {
     const raw = localStorage.getItem('forge.look');
-    setLook(raw ? JSON.parse(raw) : { palette: 'amber', sporty: true, texture: true });
+    setLook(raw ? JSON.parse(raw) : { palette: 'volt', sporty: true, texture: true });
   } catch {
     /* ignore */
   }

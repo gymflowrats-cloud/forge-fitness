@@ -182,7 +182,7 @@ export function ExerciseForm({
           <span className="label">Type</span>
           <div className="grid grid-cols-2 gap-2">
             {(Object.keys(TYPE_LABELS) as ExerciseType[]).map((t) => (
-              <button key={t} onClick={() => setType(t)} className={`min-h-[48px] rounded-btn border font-semibold text-[15px] ${type === t ? 'bg-primary text-white border-primary' : 'bg-card border-line'}`}>
+              <button key={t} onClick={() => setType(t)} className={`min-h-[48px] rounded-btn border font-semibold text-[15px] ${type === t ? 'bg-primary text-primary-ink border-primary' : 'bg-card border-line'}`}>
                 {TYPE_LABELS[t]}
               </button>
             ))}

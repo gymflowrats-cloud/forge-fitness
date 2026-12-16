@@ -76,7 +76,7 @@ export default function RemindersSettings() {
       <div className="space-y-4">
         <div className="rounded-card p-5 text-white hero-surface shadow-float">
           <div className="flex items-center gap-3">
-            <div className="h-12 w-12 rounded-[16px] bg-white text-primary flex items-center justify-center"><BellRing size={24} /></div>
+            <div className="h-12 w-12 rounded-[16px] bg-white text-[rgb(var(--c-hero-to))] flex items-center justify-center"><BellRing size={24} /></div>
             <div className="flex-1 min-w-0">
               <div className="font-extrabold text-[18px]">{s.mealReminders ? 'Meal reminders on' : 'Meal reminders off'}</div>
               <div className="text-white/75 text-[13px]">A nudge at each meal time to log what you ate</div>

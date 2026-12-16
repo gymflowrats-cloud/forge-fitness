@@ -21,8 +21,8 @@ export function BottomSheet({
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex flex-col justify-end" role="dialog" aria-modal="true">
-      <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={onClose} />
-      <div className="relative bg-bg rounded-t-[28px] max-h-[90vh] flex flex-col animate-slide-up shadow-float">
+      <div className="absolute inset-0 bg-black/55 backdrop-blur-[3px] animate-fade-in" onClick={onClose} />
+      <div className="relative bg-bg rounded-t-[32px] border-t border-line max-h-[90vh] flex flex-col animate-slide-up shadow-[0_-20px_60px_-20px_rgb(0_0_0/0.6)]">
         <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-line" />
         {title && (
           <div className="flex items-center justify-between px-5 pt-3 pb-1">

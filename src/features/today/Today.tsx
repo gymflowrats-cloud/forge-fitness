@@ -17,7 +17,7 @@ import { useExerciseMap, useProfile, useSettings, useUnits, useWeightStep } from
 import { useNow } from '../../hooks/useNow';
 import { useReminders } from '../../hooks/useReminders';
 import { totalVolume } from '../../lib/calc';
-import { WEEKDAYS, WEEKDAYS_SHORT, prettyDate, todayKey, weekdayOf } from '../../lib/dates';
+import { WEEKDAYS_SHORT, prettyDate, todayKey, weekdayOf } from '../../lib/dates';
 import { fmtDuration, fmtInt } from '../../lib/format';
 import { lbToKg } from '../../lib/units';
 import { ExerciseCard } from './ExerciseCard';
@@ -26,6 +26,7 @@ import { FocusLogger } from './FocusLogger';
 import { RestTimerBar } from './RestTimerBar';
 import { WearableCard } from '../../components/WearableCard';
 import { FatigueCard } from './FatigueCard';
+import { CoachCard } from './CoachCard';
 import { WeeklyRecapBanner } from './WeeklyRecapBanner';
 
 export default function Today() {
@@ -122,14 +123,20 @@ export default function Today() {
     }
   }
 
-  const title = session ? `${WEEKDAYS[weekdayOf(date)]} · ${session.templateNameSnapshot}${session.templateId ? ' Day' : ''}` : scheduledTemplate ? `${WEEKDAYS[weekdayOf(date)]} · ${scheduledTemplate.name} Day` : `${WEEKDAYS[weekdayOf(date)]} · Rest Day`;
+  const dayName = session ? `${session.templateNameSnapshot}${session.templateId ? ' day' : ''}` : scheduledTemplate ? `${scheduledTemplate.name} day` : 'Rest day';
+  const titleNode = (
+    <>
+      <span className="text-primary text-glow">{dayName.split(' ')[0]}</span>
+      {dayName.includes(' ') ? ` ${dayName.split(' ').slice(1).join(' ')}` : ''}
+    </>
+  );
   const volDisp = fmtInt(units === 'metric' ? lbToKg(volume) : volume);
 
   return (
     <Page>
       <WelcomeHeader
-        sub={isToday ? `Welcome back, ${profile?.name ?? ''}` : prettyDate(date, 'EEEE, MMM d')}
-        name={title}
+        sub={isToday ? `${prettyDate(date, 'EEEE, d MMM')} · Hi ${profile?.name ?? ''}` : prettyDate(date, 'EEEE, MMM d')}
+        name={compact ? dayName : titleNode}
         onTitleClick={compact ? () => setShowPickers(true) : undefined}
         right={
           <div className="flex gap-2 shrink-0">
@@ -152,6 +159,7 @@ export default function Today() {
       {compact ? null : (
       <>
       <div className="space-y-3">
+        {isToday && <CoachCard />}
         {isToday && <FatigueCard />}
         {isToday && <WeeklyRecapBanner />}
         {reminders.recapReady && isToday && (
@@ -172,7 +180,7 @@ export default function Today() {
           {templates.map((t) => (
             <Chip key={t.id} active={session?.templateId === t.id} onClick={() => pickTemplate(t.id)}>
               {t.name}
-              {daysFor.get(t.id) && <span className={`text-[13px] font-medium ${session?.templateId === t.id ? 'text-white/75' : 'text-muted'}`}>· {daysFor.get(t.id)}</span>}
+              {daysFor.get(t.id) && <span className={`text-[13px] font-medium ${session?.templateId === t.id ? 'opacity-70' : 'text-muted'}`}>· {daysFor.get(t.id)}</span>}
             </Chip>
           ))}
           <Chip active={!!session && !session.templateId} onClick={() => pickTemplate(null)}>

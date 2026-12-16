@@ -211,13 +211,13 @@ export function FocusLogger({
                 setSelSetId(null);
               }}
               className={`shrink-0 min-h-[44px] rounded-full px-3.5 border text-[14px] font-semibold flex items-center gap-1.5 transition-colors ${
-                on ? 'bg-primary border-primary text-white' : complete ? 'bg-success/15 border-transparent text-success' : 'bg-card border-line'
+                on ? 'bg-primary border-primary text-primary-ink' : complete ? 'bg-success/15 border-transparent text-success' : 'bg-card border-line'
               }`}
             >
               {complete && <Check size={15} strokeWidth={3} />}
-              {s.group && <Link2 size={14} className={on ? 'text-white/80' : 'text-accent'} aria-label="Superset" />}
+              {s.group && <Link2 size={14} className={on ? 'opacity-80' : 'text-accent'} aria-label="Superset" />}
               <span className="max-w-[130px] truncate">{exMap.get(s.exerciseId)?.name}</span>
-              <span className={`tabular text-[12px] ${on ? 'text-white/75' : 'text-muted'}`}>{done}/{list.length}</span>
+              <span className={`tabular text-[12px] ${on ? 'opacity-70' : 'text-muted'}`}>{done}/{list.length}</span>
             </button>
           );
         })}

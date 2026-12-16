@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronLeft, ChevronRight, Dumbbell, Utensils, Ruler, ChartPie, Sparkles, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { createPortal } from 'react-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { prettyDate, shiftKey, todayKey } from '../lib/dates';
 import { initials } from '../lib/format';
 
@@ -14,26 +15,35 @@ const TABS = [
 
 const FILLABLE = new Set(['/stats', '/coach']);
 
-/** Floating translucent bottom tab bar. */
+/** Floating glass tab bar; a lit pill slides to the active tab. */
 export function TabBar() {
+  const loc = useLocation();
+  const idx = TABS.findIndex((t) => loc.pathname.startsWith(t.to));
   return (
     <nav
       className="fixed inset-x-0 bottom-0 z-40 px-3"
       style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 10px)' }}
       aria-label="Main"
     >
-      <div className="mx-auto max-w-md rounded-[28px] border border-line bg-card/80 backdrop-blur-xl shadow-float flex">
+      <div className="relative mx-auto max-w-md rounded-[30px] border border-line bg-card/75 backdrop-blur-2xl shadow-float flex p-1.5">
+        {idx >= 0 && (
+          <div
+            aria-hidden
+            className="absolute top-1.5 bottom-1.5 rounded-[24px] bg-primary/[0.14] border border-primary/25 shadow-[0_0_24px_-6px_rgb(var(--c-primary)/0.55)] transition-transform duration-500 ease-[cubic-bezier(.3,1.25,.4,1)]"
+            style={{ left: 6, width: 'calc((100% - 12px) / 5)', transform: `translateX(${idx * 100}%)` }}
+          />
+        )}
         {TABS.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
             className={({ isActive }) =>
-              `flex-1 min-h-[62px] flex flex-col items-center justify-center gap-0.5 text-[12px] ${isActive ? 'text-primary font-bold' : 'text-muted font-medium'}`
+              `relative flex-1 min-h-[58px] flex flex-col items-center justify-center gap-0.5 text-[11.5px] transition-colors duration-300 ${isActive ? 'text-primary font-bold' : 'text-muted font-medium'}`
             }
           >
             {({ isActive }) => (
               <>
-                <Icon size={25} strokeWidth={isActive ? 2.3 : 1.8} fill={isActive && FILLABLE.has(to) ? 'currentColor' : 'none'} />
+                <Icon size={24} strokeWidth={isActive ? 2.3 : 1.8} fill={isActive && FILLABLE.has(to) ? 'currentColor' : 'none'} className={`transition-transform duration-300 ${isActive ? '-translate-y-px scale-110' : ''}`} />
                 <span>{label}</span>
               </>
             )}
@@ -46,40 +56,42 @@ export function TabBar() {
 
 /** Round floating action button above the tab bar. */
 export function Fab({ onClick, label, icon }: { onClick: () => void; label: string; icon?: ReactNode }) {
-  return (
+  // Portaled so page transitions (which transform the page) never move it.
+  return createPortal(
     <button
       aria-label={label}
       onClick={onClick}
-      className="fixed right-5 z-40 h-16 w-16 rounded-full bg-accent text-accent-ink shadow-float flex items-center justify-center active:scale-90 transition-transform"
-      style={{ bottom: 'calc(max(env(safe-area-inset-bottom), 10px) + 84px)' }}
+      className="fixed right-5 z-40 h-16 w-16 rounded-full bg-accent text-accent-ink shadow-[0_12px_30px_-6px_rgb(var(--c-accent)/0.6)] flex items-center justify-center active:scale-90 transition-transform"
+      style={{ bottom: 'calc(max(env(safe-area-inset-bottom), 10px) + 86px)' }}
     >
       {icon ?? <Plus size={30} strokeWidth={2.4} />}
-    </button>
+    </button>,
+    document.body,
   );
 }
 
 /** Page wrapper: safe areas + room for the tab bar. */
 export function Page({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <main className={`mx-auto max-w-md px-4 pt-safe ${className}`} style={{ paddingBottom: 'calc(max(env(safe-area-inset-bottom), 10px) + 170px)' }}>
+    <main className={`mx-auto max-w-md px-4 pt-safe stagger ${className}`} style={{ paddingBottom: 'calc(max(env(safe-area-inset-bottom), 10px) + 170px)' }}>
       {children}
     </main>
   );
 }
 
 /** "Welcome back / Name" header with optional right slot. */
-export function WelcomeHeader({ name, right, sub = 'Welcome back', onTitleClick }: { name: string; right?: ReactNode; sub?: string; onTitleClick?: () => void }) {
+export function WelcomeHeader({ name, right, sub = 'Welcome back', onTitleClick }: { name: ReactNode; right?: ReactNode; sub?: string; onTitleClick?: () => void }) {
   return (
     <header className="flex items-center justify-between gap-3 pt-2 pb-4">
       {onTitleClick ? (
         <button className="min-w-0 text-left" onClick={onTitleClick} aria-label="Change day or workout">
           <div className="text-[13px] text-muted flex items-center gap-1">Change day or workout <ChevronDown size={14} /></div>
-          <div className="text-[24px] font-extrabold tracking-tight truncate leading-tight">{name}</div>
+          <div className="text-[26px] font-extrabold tracking-tight truncate leading-tight">{name}</div>
         </button>
       ) : (
         <div className="min-w-0">
-          <div className="text-[15px] text-muted">{sub}</div>
-          <div className="text-[26px] font-extrabold tracking-tight truncate leading-tight">{name}</div>
+          <div className="text-[14px] text-muted">{sub}</div>
+          <div className="text-[32px] font-extrabold tracking-tight leading-[1.08] mt-0.5">{name}</div>
         </div>
       )}
       {right}

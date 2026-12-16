@@ -21,7 +21,7 @@ export function SegmentedControl<T extends string>({
             aria-selected={active}
             onClick={() => onChange(o.value)}
             className={`flex-1 rounded-[14px] font-bold transition-colors ${size === 'sm' ? 'min-h-[40px] text-[15px]' : 'min-h-[48px] text-[17px]'} ${
-              active ? (tone === 'danger' ? 'bg-danger text-white' : 'bg-primary text-white') : 'text-muted'
+              active ? (tone === 'danger' ? 'bg-danger text-white' : 'bg-primary text-primary-ink') : 'text-muted'
             }`}
           >
             {o.label}
@@ -39,7 +39,7 @@ export function Chip({
     <button
       onClick={onClick}
       className={`shrink-0 min-h-[44px] rounded-full px-4 border text-[15px] font-semibold whitespace-nowrap flex items-center gap-1.5 transition-colors active:scale-[0.97] ${
-        active ? 'bg-primary border-primary text-white' : 'bg-card border-line text-ink'
+        active ? 'bg-primary border-primary text-primary-ink' : 'bg-card border-line text-ink'
       } ${className}`}
     >
       {children}

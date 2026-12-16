@@ -118,7 +118,7 @@ export default function AISettings() {
             .map((m) => (
               <button
                 key={m.name}
-                className={`w-full rounded-btn border px-4 py-3 text-left ${s.geminiModel === m.name ? 'bg-primary text-white border-primary' : 'bg-card border-line'}`}
+                className={`w-full rounded-btn border px-4 py-3 text-left ${s.geminiModel === m.name ? 'bg-primary text-primary-ink border-primary' : 'bg-card border-line'}`}
                 onClick={async () => {
                   await setSetting('geminiModel', m.name);
                   setModels(null);

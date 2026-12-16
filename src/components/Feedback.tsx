@@ -9,7 +9,7 @@ export function Banner({
   return (
     <div className="rounded-card bg-soft p-4 flex items-center gap-4">
       <button onClick={onClick} className="flex items-center gap-4 flex-1 text-left min-w-0">
-        <div className="h-14 w-14 shrink-0 rounded-[18px] bg-primary text-white flex items-center justify-center">
+        <div className="h-14 w-14 shrink-0 rounded-[18px] bg-primary text-primary-ink flex items-center justify-center">
           {icon ?? <Sparkles size={26} fill="currentColor" />}
         </div>
         <div className="min-w-0">
@@ -82,7 +82,7 @@ export function Toaster() {
         <div
           key={t.id}
           className={`pointer-events-auto animate-fade-in rounded-2xl px-4 py-3 shadow-float text-[15px] font-semibold flex items-center gap-3 max-w-md ${
-            t.tone === 'error' ? 'bg-danger text-white' : t.tone === 'success' ? 'bg-primary text-white' : 'bg-ink text-bg'
+            t.tone === 'error' ? 'bg-danger text-white' : t.tone === 'success' ? 'bg-primary text-primary-ink' : 'bg-ink text-bg'
           }`}
         >
           <span>{t.text}</span>

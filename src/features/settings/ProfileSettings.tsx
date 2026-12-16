@@ -59,7 +59,7 @@ export default function ProfileSettings() {
           <span className="label">Goal</span>
           <div className="grid grid-cols-2 gap-2">
             {(Object.keys(GOAL_LABELS) as Goal[]).map((g) => (
-              <button key={g} onClick={() => set('goal', g)} className={`min-h-[48px] rounded-btn border font-bold ${draft.goal === g ? 'bg-primary text-white border-primary' : 'bg-card border-line'}`}>
+              <button key={g} onClick={() => set('goal', g)} className={`min-h-[48px] rounded-btn border font-bold ${draft.goal === g ? 'bg-primary text-primary-ink border-primary' : 'bg-card border-line'}`}>
                 {GOAL_LABELS[g]}
               </button>
             ))}

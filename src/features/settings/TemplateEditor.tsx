@@ -217,7 +217,7 @@ export default function TemplateEditor() {
             <Field label="Rest presets">
               <div className="flex gap-2 flex-wrap">
                 {[45, 60, 90, 120, 180].map((s) => (
-                  <button key={s} className={`btn-secondary !min-h-[38px] text-sm ${draft.restSec === s ? '!bg-primary !text-white' : ''}`} onClick={() => setDraft({ ...draft, restSec: s })}>{s}s</button>
+                  <button key={s} className={`btn-secondary !min-h-[38px] text-sm ${draft.restSec === s ? '!bg-primary !text-primary-ink' : ''}`} onClick={() => setDraft({ ...draft, restSec: s })}>{s}s</button>
                 ))}
               </div>
             </Field>

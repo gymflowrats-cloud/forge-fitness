@@ -78,7 +78,7 @@ export default function HealthSettings() {
       <div className="space-y-4">
         <div className="rounded-card p-5 text-white hero-surface">
           <div className="flex items-center gap-3">
-            <div className="h-12 w-12 rounded-[16px] bg-white text-primary flex items-center justify-center"><HeartPulse size={26} /></div>
+            <div className="h-12 w-12 rounded-[16px] bg-white text-[rgb(var(--c-hero-to))] flex items-center justify-center"><HeartPulse size={26} /></div>
             <div>
               <div className="font-extrabold text-[18px]">{connected ? 'Connected' : s.lastHealthSync ? 'Signed out (sessions last ~1 hour)' : 'Not connected'}</div>
               <div className="text-white/75 text-[13px]">
@@ -87,7 +87,7 @@ export default function HealthSettings() {
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2 mt-4">
-            <button className="min-h-[48px] rounded-btn bg-white text-primary font-bold flex items-center justify-center gap-2 disabled:opacity-50" disabled={busy || !s.googleClientId} onClick={() => (connected ? sync() : startConnect())}>
+            <button className="min-h-[48px] rounded-btn bg-white text-[rgb(var(--c-hero-to))] font-bold flex items-center justify-center gap-2 disabled:opacity-50" disabled={busy || !s.googleClientId} onClick={() => (connected ? sync() : startConnect())}>
               {busy ? <Loader2 size={18} className="animate-spin" /> : connected ? <RefreshCw size={18} /> : <Check size={18} />} {connected ? 'Sync now' : 'Connect'}
             </button>
             {connected ? (

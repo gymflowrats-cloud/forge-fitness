@@ -26,7 +26,7 @@ export interface AppSettings {
   googleClientId: string;
   lastHealthSync: string | null;
   healthErrors: Record<string, string>;
-  palette: 'forest' | 'amber' | 'terracotta' | 'ocean' | 'plum';
+  palette: 'volt' | 'forest' | 'amber' | 'terracotta' | 'ocean' | 'plum';
   sportyNumbers: boolean;
   heroTexture: boolean;
   celebrations: boolean;
@@ -61,7 +61,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   googleClientId: '',
   lastHealthSync: null,
   healthErrors: {},
-  palette: 'amber',
+  palette: 'volt',
   sportyNumbers: true,
   heroTexture: true,
   celebrations: true,

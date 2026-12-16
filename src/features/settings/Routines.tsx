@@ -106,7 +106,7 @@ export default function Routines() {
             return (
               <button
                 key={o.id ?? 'rest'}
-                className={`w-full min-h-[52px] rounded-btn border px-4 text-left font-bold ${cur === o.id ? 'bg-primary text-white border-primary' : 'bg-card border-line'}`}
+                className={`w-full min-h-[52px] rounded-btn border px-4 text-left font-bold ${cur === o.id ? 'bg-primary text-primary-ink border-primary' : 'bg-card border-line'}`}
                 onClick={async () => {
                   await setWeekday(pickDay!, o.id);
                   setPickDay(null);

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowUp, Check, Loader2, Sparkles, Trash2, WifiOff, Wand2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -93,11 +94,11 @@ export default function Coach() {
       <Page>
         <PageTitle title="Coach" sub="Your AI training partner" />
         <div className="rounded-card p-6 text-white hero-surface">
-          <div className="h-14 w-14 rounded-[18px] bg-white text-primary flex items-center justify-center"><Sparkles size={28} /></div>
+          <div className="h-14 w-14 rounded-[18px] bg-white text-[rgb(var(--c-hero-to))] flex items-center justify-center"><Sparkles size={28} /></div>
           <div className="text-[24px] font-extrabold mt-4">Set up your AI coach</div>
           <p className="text-white/80 mt-2">Forge uses Google Gemini. Get a free API key from Google AI Studio (aistudio.google.com/apikey) and paste it in Settings. It's stored only on this phone.</p>
           <p className="text-white/60 text-sm mt-2">Note: a Google AI Pro subscription covers the Gemini app, not the API — the API key's free tier is separate.</p>
-          <button className="mt-5 w-full min-h-[52px] rounded-btn bg-white text-primary font-bold" onClick={() => nav('/settings/ai')}>Add API key</button>
+          <button className="mt-5 w-full min-h-[52px] rounded-btn bg-white text-[rgb(var(--c-hero-to))] font-bold" onClick={() => nav('/settings/ai')}>Add API key</button>
         </div>
       </Page>
     );
@@ -136,7 +137,7 @@ export default function Coach() {
         {messages.map((m) =>
           m.role === 'user' ? (
             <div key={m.id} className="flex justify-end">
-              <div className="max-w-[85%] rounded-[20px] rounded-br-md bg-primary text-white px-4 py-2.5 text-[15px] whitespace-pre-wrap">{m.content}</div>
+              <div className="max-w-[85%] rounded-[20px] rounded-br-md bg-primary text-primary-ink px-4 py-2.5 text-[15px] whitespace-pre-wrap">{m.content}</div>
             </div>
           ) : (
             <div key={m.id} className={`card px-4 py-3 text-[15px] ${m.kind === 'recap' ? 'border-primary/40' : ''}`}>
@@ -157,7 +158,7 @@ export default function Coach() {
                       {sg.applied ? (
                         <div className="mt-2 text-success font-bold text-[14px] flex items-center gap-1"><Check size={16} /> Applied to template</div>
                       ) : (
-                        <button className="btn-secondary mt-2 !min-h-[40px] text-[14px] !bg-primary !text-white" onClick={() => openSuggestion(m.id, i, sg)}>Apply to template</button>
+                        <button className="btn-secondary mt-2 !min-h-[40px] text-[14px] !bg-primary !text-primary-ink" onClick={() => openSuggestion(m.id, i, sg)}>Apply to template</button>
                       )}
                     </div>
                   ))}
@@ -172,7 +173,7 @@ export default function Coach() {
         <div ref={endRef} style={{ height: 'calc(max(env(safe-area-inset-bottom), 10px) + 160px)' }} />
       </div>
 
-      <form
+      {createPortal(<form
         className="fixed inset-x-0 z-30 px-3"
         style={{ bottom: 'calc(max(env(safe-area-inset-bottom), 10px) + 74px)' }}
         onSubmit={(e) => {
@@ -199,7 +200,7 @@ export default function Coach() {
             {busy === 'chat' ? <Loader2 size={20} className="animate-spin" /> : <ArrowUp size={22} />}
           </button>
         </div>
-      </form>
+      </form>, document.body)}
 
       <BottomSheet open={!!pending} onClose={() => setPending(null)} title="Apply to template?">
         {pending && (

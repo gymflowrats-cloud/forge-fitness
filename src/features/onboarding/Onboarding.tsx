@@ -91,7 +91,7 @@ export default function Onboarding() {
     <div className="min-h-full flex flex-col bg-bg">
       <div className="rounded-b-[32px] hero-surface text-white px-6 pb-8" style={{ paddingTop: 'max(env(safe-area-inset-top), 24px)' }}>
         <div className="flex items-center justify-between mt-6">
-          <div className="h-16 w-16 rounded-[20px] bg-white text-primary flex items-center justify-center">
+          <div className="h-16 w-16 rounded-[20px] bg-white text-[rgb(var(--c-hero-to))] flex items-center justify-center">
             <Dumbbell size={34} strokeWidth={2.4} />
           </div>
           <button className="text-white/80 font-semibold min-h-[44px] px-2" onClick={() => finish(true)}>
@@ -99,7 +99,7 @@ export default function Onboarding() {
           </button>
         </div>
         <h1 className="text-[44px] font-extrabold tracking-tight mt-5 leading-none">Forge</h1>
-        <p className="text-white/80 text-[19px] mt-2">Your calm training command center</p>
+        <p className="text-white/80 text-[19px] mt-2">Train smart. Eat right. Recover well.</p>
         <div className="flex gap-1.5 mt-6">
           {[0, 1, 2].map((i) => (
             <div key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-white' : 'bg-white/25'}`} />
@@ -127,7 +127,7 @@ export default function Onboarding() {
             <Field label="Sex">
               <div className="grid grid-cols-2 gap-2">
                 {(['male', 'female'] as Sex[]).map((x) => (
-                  <button key={x} onClick={() => setSex(sex === x ? null : x)} className={`min-h-[48px] rounded-btn border font-bold ${sex === x ? 'bg-primary text-white border-primary' : 'bg-card border-line'}`}>
+                  <button key={x} onClick={() => setSex(sex === x ? null : x)} className={`min-h-[48px] rounded-btn border font-bold ${sex === x ? 'bg-primary text-primary-ink border-primary' : 'bg-card border-line'}`}>
                     {x === 'male' ? 'Male' : 'Female'}
                   </button>
                 ))}
@@ -172,7 +172,7 @@ export default function Onboarding() {
                   <button
                     key={g}
                     onClick={() => setGoal(g)}
-                    className={`min-h-[52px] rounded-btn border font-bold ${goal === g ? 'bg-primary text-white border-primary' : 'bg-card border-line'}`}
+                    className={`min-h-[52px] rounded-btn border font-bold ${goal === g ? 'bg-primary text-primary-ink border-primary' : 'bg-card border-line'}`}
                   >
                     {GOAL_LABELS[g]}
                   </button>
@@ -187,7 +187,7 @@ export default function Onboarding() {
                     key={a}
                     onClick={() => setActivity(a)}
                     className={`w-full min-h-[56px] rounded-btn border px-4 text-left flex items-center justify-between ${
-                      activity === a ? 'bg-primary text-white border-primary' : 'bg-card border-line'
+                      activity === a ? 'bg-primary text-primary-ink border-primary' : 'bg-card border-line'
                     }`}
                   >
                     <span className="font-bold">{ACTIVITY_LABELS[a].label}</span>

@@ -245,7 +245,7 @@ export function ExerciseCard({
         <button className="btn-secondary flex-1 !rounded-xl" onClick={() => addSet(se.id)}>
           <Plus size={18} /> Add set
         </button>
-        <button aria-label="Exercise note" className={`btn-secondary !rounded-xl !px-3 ${noteOpen ? '!bg-primary !text-white' : ''}`} onClick={() => setNoteOpen(!noteOpen)}>
+        <button aria-label="Exercise note" className={`btn-secondary !rounded-xl !px-3 ${noteOpen ? '!bg-primary !text-primary-ink' : ''}`} onClick={() => setNoteOpen(!noteOpen)}>
           <NotebookPen size={18} />
         </button>
       </div>

@@ -71,11 +71,19 @@ function Shell({ onboarded }: { onboarded: boolean }) {
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
+  // Screen transitions: deeper pages slide in from the right, going back slides from the left, tabs fade up.
+  const prevPath = useRef(loc.pathname);
+  const depth = (p: string) => p.split('/').filter(Boolean).length;
+  const transition = depth(loc.pathname) > depth(prevPath.current) ? 'page-right' : depth(loc.pathname) < depth(prevPath.current) ? 'page-left' : 'page-up';
+  useEffect(() => {
+    prevPath.current = loc.pathname;
+  }, [loc.pathname]);
   const hideTabs = loc.pathname.startsWith('/onboarding');
   if (!isOnboarded && !hideTabs) return <Navigate to="/onboarding" replace />;
   return (
     <>
       <Suspense fallback={<div className="h-full bg-bg" />}>
+      <div key={loc.pathname} className={transition}>
       <Routes>
         <Route path="/onboarding" element={<Onboarding />} />
         <Route path="/today" element={<Today />} />
@@ -99,6 +107,7 @@ function Shell({ onboarded }: { onboarded: boolean }) {
         <Route path="/settings/reset" element={<ResetData />} />
         <Route path="*" element={<Navigate to="/today" replace />} />
       </Routes>
+      </div>
       </Suspense>
       {!hideTabs && <TabBar />}
       <Toaster />

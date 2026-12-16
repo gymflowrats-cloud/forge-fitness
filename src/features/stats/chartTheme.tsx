@@ -30,7 +30,9 @@ function read(): ChartColors {
   const mix = (a: number[], b: number[], t: number) => a.map((x, i) => Math.round(x + ((b[i] ?? 0) - x) * t));
   const css = (c: number[]) => `rgb(${c.join(',')})`;
   const base = tri('--c-primary');
-  const prim = dark ? mix(base, [255, 255, 255], 0.4) : base;
+  // Already-bright accents (Volt lime) are used as-is; darker palettes are lifted for contrast on dark backgrounds.
+  const bright = (base[0]! * 299 + base[1]! * 587 + base[2]! * 114) / 1000 > 160;
+  const prim = dark && !bright ? mix(base, [255, 255, 255], 0.4) : base;
   const track = tri('--c-track');
   return {
     dark,

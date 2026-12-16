@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BookmarkPlus, CopyPlus, GlassWater, Minus, MoreHorizontal, Plus, X } from 'lucide-react';
+import { Apple, BookmarkPlus, CopyPlus, Moon, Sun, Sunrise, UtensilsCrossed, GlassWater, Minus, MoreHorizontal, Plus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { HeroCard } from '../../components/Card';
@@ -122,12 +122,14 @@ export default function Food() {
           const mt = sumLogs(items);
           return (
             <section key={m} className="card overflow-hidden">
-              <div className="flex items-center justify-between pl-5 pr-2 pt-3 pb-1">
-                <div>
+              <div className="flex items-center justify-between pl-4 pr-2 pt-3 pb-1 gap-3">
+                <MealIcon meal={m} />
+                <div className="flex-1 min-w-0">
                   <h3 className="text-[18px] font-extrabold">{m}</h3>
                   {items.length ? (
-                    <div className="text-[13px] text-muted tabular">
-                      <b className="text-ink">{fmtInt(mt.calories)} kcal</b> · P {Math.round(mt.protein)} · C {Math.round(mt.carbs)} · F {Math.round(mt.fat)} · Fiber {Math.round(mt.fiber)}g
+                    <div className="text-[13px] text-muted tabular leading-snug">
+                      <b className="text-ink">{fmtInt(mt.calories)} kcal</b>
+                      <div className="truncate">P {Math.round(mt.protein)} · C {Math.round(mt.carbs)} · F {Math.round(mt.fat)} · Fiber {Math.round(mt.fiber)}g</div>
                     </div>
                   ) : (
                     <div className="text-[13px] text-muted">Nothing yet</div>
@@ -177,9 +179,9 @@ export default function Food() {
               <button aria-label="Add 8 oz water" className="btn-ghost bg-accent text-accent-ink" onClick={() => addWater(date, 8)}><Plus size={20} /></button>
             </div>
           </div>
-          <div className="flex gap-1.5 mt-4 flex-wrap">
+          <div className="grid grid-cols-8 gap-1.5 mt-4">
             {Array.from({ length: Math.max(8, Math.ceil(s.waterGoalOz / 8)) }, (_, i) => (
-              <button key={i} aria-label={`Glass ${i + 1}`} onClick={() => addWater(date, (i + 1) * 8 - waterOz)} className={`h-11 w-9 rounded-xl flex items-center justify-center transition-colors ${i < waterOz / 8 ? 'bg-[#5B8DB8]/20 text-[#4A7FAE]' : 'bg-track text-muted/50'}`}>
+              <button key={i} aria-label={`Glass ${i + 1}`} onClick={() => addWater(date, (i + 1) * 8 - waterOz)} className={`h-11 rounded-xl flex items-center justify-center transition-colors ${i < waterOz / 8 ? 'bg-[#5B8DB8]/20 text-[#4A7FAE]' : 'bg-track text-muted/50'}`}>
                 <GlassWater size={20} />
               </button>
             ))}
@@ -262,5 +264,16 @@ function EditLogSheet({ log, onClose }: { log: FoodLog | null; onClose: () => vo
         </div>
       </div>
     </BottomSheet>
+  );
+}
+
+/** Icon tile per meal (sunrise, sun, moon, apple), falling back to a fork & knife for custom meals. */
+function MealIcon({ meal }: { meal: string }) {
+  const m = meal.toLowerCase();
+  const Icon = m.includes('break') ? Sunrise : m.includes('lunch') ? Sun : m.includes('dinner') || m.includes('supper') ? Moon : m.includes('snack') ? Apple : UtensilsCrossed;
+  return (
+    <div className="h-11 w-11 shrink-0 rounded-[15px] bg-soft text-primary flex items-center justify-center shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]">
+      <Icon size={21} />
+    </div>
   );
 }

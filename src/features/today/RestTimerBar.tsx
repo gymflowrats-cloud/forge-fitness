@@ -1,6 +1,7 @@
 import { BellPlus, Timer, SkipForward } from 'lucide-react';
 import { enableRestAlerts, pushStatus } from '../../services/push';
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useSettings } from '../../hooks/useData';
 import { useNow } from '../../hooks/useNow';
 import { fmtDuration } from '../../lib/format';
@@ -27,22 +28,27 @@ export function RestTimerBar() {
 
   if (!endsAt) return null;
   const pct = total ? (1 - left / total) * 100 : 0;
-  return (
-    <div className="fixed inset-x-0 z-40 px-3" style={{ bottom: 'calc(max(env(safe-area-inset-bottom), 10px) + 70px)' }}>
-      <div className="mx-auto max-w-md rounded-[22px] bg-primary text-white shadow-float overflow-hidden">
-        <div className="h-1 bg-white/15">
-          <div className="h-full bg-white transition-[width] duration-200" style={{ width: `${pct}%` }} />
-        </div>
-        <div className="flex items-center gap-2 px-3 py-2">
-          <Timer size={20} className="shrink-0 ml-1" />
+  const r = 19;
+  const circ = 2 * Math.PI * r;
+  return createPortal(
+    <div className="fixed inset-x-0 z-40 px-3 animate-slide-up" style={{ bottom: 'calc(max(env(safe-area-inset-bottom), 10px) + 80px)' }}>
+      <div className="mx-auto max-w-md rounded-[26px] border border-line bg-card/85 backdrop-blur-2xl shadow-float">
+        <div className="flex items-center gap-2 px-2.5 py-2">
+          <div className="relative h-12 w-12 shrink-0">
+            <svg viewBox="0 0 48 48" className="h-12 w-12 -rotate-90">
+              <circle cx="24" cy="24" r={r} fill="none" stroke="rgb(var(--c-track))" strokeWidth="4" />
+              <circle cx="24" cy="24" r={r} fill="none" stroke="rgb(var(--c-primary))" strokeWidth="4" strokeLinecap="round" strokeDasharray={circ} strokeDashoffset={circ * (1 - pct / 100)} style={{ transition: 'stroke-dashoffset 250ms linear' }} />
+            </svg>
+            <Timer size={18} className="absolute inset-0 m-auto text-primary" />
+          </div>
           <div className="flex-1 min-w-0">
-            <div className="text-[22px] font-extrabold tabular leading-none">{fmtDuration(left)}</div>
-            <div className="text-[12px] text-white/70 truncate">Rest{label ? ` · ${label}` : ''}</div>
+            <div className="num text-[24px] font-extrabold tabular leading-none">{fmtDuration(left)}</div>
+            <div className="text-[12px] text-muted truncate">Rest{label ? ` · ${label}` : ''}</div>
           </div>
           {!settings.restAlerts && pushStatus() === 'ready' && (
             <button
               aria-label="Alert me when rest ends, even with the phone locked"
-              className="h-11 w-11 rounded-full bg-accent text-accent-ink flex items-center justify-center shrink-0"
+              className="h-11 w-11 rounded-full bg-primary text-primary-ink flex items-center justify-center shrink-0"
               onClick={() =>
                 enableRestAlerts().then(
                   () => toast("Rest alerts on. Lock your phone and you'll be notified when rest ends.", 'success'),
@@ -53,13 +59,14 @@ export function RestTimerBar() {
               <BellPlus size={20} />
             </button>
           )}
-          <button aria-label="Subtract 15 seconds" className="h-11 px-3 rounded-full bg-white/15 font-bold" onClick={() => adjust(-15)}>−15s</button>
-          <button aria-label="Add 15 seconds" className="h-11 px-3 rounded-full bg-white/15 font-bold" onClick={() => adjust(15)}>+15s</button>
-          <button aria-label="Skip rest" className="h-11 w-11 rounded-full bg-white/15 flex items-center justify-center" onClick={skip}>
-            <SkipForward size={20} />
+          <button aria-label="Subtract 15 seconds" className="h-11 px-2.5 rounded-full bg-track font-bold text-[14px]" onClick={() => adjust(-15)}>−15</button>
+          <button aria-label="Add 15 seconds" className="h-11 px-2.5 rounded-full bg-track font-bold text-[14px]" onClick={() => adjust(15)}>+15</button>
+          <button aria-label="Skip rest" className="h-11 w-11 rounded-full bg-track flex items-center justify-center shrink-0" onClick={skip}>
+            <SkipForward size={19} />
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
