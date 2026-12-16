@@ -1,4 +1,5 @@
-import { CalendarRange, ChevronRight } from 'lucide-react';
+import { ChartArt, FlameArt } from '../../components/Art';
+import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AchievementsSummary } from '../achievements/Achievements';
@@ -22,7 +23,7 @@ export default function Stats() {
   const nav = useNavigate();
   return (
     <Page>
-      <PageTitle title="Statistics" sub="Your progress at a glance" />
+      <PageTitle title="Statistics" sub="Your progress at a glance" art={<ChartArt size={84} />} />
       <div className="space-y-3 mb-4">
         <SegmentedControl
           size="sm"
@@ -41,7 +42,7 @@ export default function Stats() {
         <div className="space-y-3 mb-4">
           <AchievementsSummary onClick={() => nav('/achievements')} />
           <button onClick={() => nav('/recap')} className="card p-4 w-full text-left flex items-center gap-3 active:scale-[0.99] transition-transform">
-            <div className="h-12 w-12 rounded-full bg-accent/15 text-accent flex items-center justify-center shrink-0"><CalendarRange size={24} /></div>
+            <div className="-my-3 -ml-2 shrink-0"><FlameArt size={64} /></div>
             <div className="flex-1 min-w-0">
               <div className="font-extrabold">Weekly recap</div>
               <div className="text-[13px] text-muted">Workouts, PRs, weight and food for each week</div>

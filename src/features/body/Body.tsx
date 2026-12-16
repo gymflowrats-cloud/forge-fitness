@@ -1,5 +1,7 @@
+import { CountUp } from '../../components/CountUp';
+import { ScaleArt } from '../../components/Art';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowDown, ArrowUp, Ruler, Scale, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Ruler, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { HeroCard, HeroPill, HeroSplit, SectionTitle } from '../../components/Card';
@@ -94,7 +96,7 @@ export default function Body() {
           )}
         </div>
         <div className="num text-[56px] font-extrabold tracking-tight tabular leading-tight">
-          {latest ? fmtNum(toDispW(latest.weight, units)) : '—'} <span className="text-[22px] text-white/70">{wUnit(units)}</span>
+          {latest ? <CountUp value={toDispW(latest.weight, units) ?? 0} format={(n) => fmtNum(n)} /> : '—'} <span className="text-[22px] text-white/70">{wUnit(units)}</span>
         </div>
         <HeroSplit
           items={[
@@ -107,7 +109,7 @@ export default function Body() {
 
       <div className="card p-5 mt-4">
         <div className="flex items-center gap-3">
-          <div className="h-11 w-11 rounded-full bg-success/15 text-success flex items-center justify-center"><Scale size={20} /></div>
+          <div className="-my-2 -ml-1"><ScaleArt size={60} /></div>
           <div>
             <div className="font-bold text-[17px]">Log weight</div>
             <div className="text-[13px] text-muted">{date === todayKey() ? 'Today' : prettyDate(date)}{onDate ? ' · already logged' : ''}</div>

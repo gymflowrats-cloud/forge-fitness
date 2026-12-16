@@ -1,3 +1,4 @@
+import { useMounted } from '../hooks/useMotion';
 import { Minus, Plus } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
@@ -10,8 +11,15 @@ export function SegmentedControl<T extends string>({
   tone?: 'primary' | 'danger';
   size?: 'md' | 'sm';
 }) {
+  const idx = Math.max(0, options.findIndex((o) => o.value === value));
   return (
-    <div className="flex rounded-[18px] bg-track p-1.5 gap-1" role="tablist">
+    <div className="relative flex rounded-[20px] bg-track p-1.5" role="tablist">
+      {/* Lit pill that slides to the selected option */}
+      <div
+        aria-hidden
+        className={`absolute top-1.5 bottom-1.5 rounded-[15px] transition-transform duration-500 ease-[cubic-bezier(.3,1.25,.4,1)] ${tone === 'danger' ? 'bg-danger' : 'bg-primary shadow-[0_6px_18px_-6px_rgb(var(--c-primary)/0.7)]'}`}
+        style={{ left: 6, width: `calc((100% - 12px) / ${options.length})`, transform: `translateX(${idx * 100}%)` }}
+      />
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -20,8 +28,8 @@ export function SegmentedControl<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(o.value)}
-            className={`flex-1 rounded-[14px] font-bold transition-colors ${size === 'sm' ? 'min-h-[40px] text-[15px]' : 'min-h-[48px] text-[17px]'} ${
-              active ? (tone === 'danger' ? 'bg-danger text-white' : 'bg-primary text-primary-ink') : 'text-muted'
+            className={`relative z-[1] flex-1 rounded-[15px] font-bold transition-colors duration-300 ${size === 'sm' ? 'min-h-[40px] text-[15px]' : 'min-h-[48px] text-[17px]'} ${
+              active ? (tone === 'danger' ? 'text-white' : 'text-primary-ink') : 'text-muted'
             }`}
           >
             {o.label}
@@ -54,11 +62,12 @@ export function ChipRow({ children, className = '' }: { children: ReactNode; cla
 export function ProgressBar({ value, max = 1, tone = 'primary', className = '', light = false }: {
   value: number; max?: number; tone?: 'primary' | 'danger' | 'success' | 'warn'; className?: string; light?: boolean;
 }) {
-  const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
+  const mounted = useMounted();
+  const pct = mounted && max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
   const fill = light ? 'bg-accent' : { primary: 'bg-primary', danger: 'bg-danger', success: 'bg-success', warn: 'bg-warn' }[tone];
   return (
     <div className={`h-2.5 rounded-full overflow-hidden ${light ? 'bg-white/20' : 'bg-track'} ${className}`}>
-      <div className={`h-full rounded-full transition-[width] duration-500 ${fill}`} style={{ width: `${pct}%` }} />
+      <div className={`h-full rounded-full transition-[width] duration-[900ms] ease-[cubic-bezier(.2,.8,.2,1)] ${fill} ${pct > 0 ? 'shadow-[0_0_10px_rgb(var(--c-accent)/0.45)]' : ''}`} style={{ width: `${pct}%` }} />
     </div>
   );
 }

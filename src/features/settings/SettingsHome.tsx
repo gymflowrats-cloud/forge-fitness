@@ -7,12 +7,22 @@ import { isStandalone } from '../../services/push';
 import { Link } from 'react-router-dom';
 import { BackHeader, Page } from '../../components/Layout';
 import { useProfile, useSettings } from '../../hooks/useData';
+import { Avatar } from '../../components/Avatar';
+import { GOAL_LABELS } from '../onboarding/Onboarding';
 import { effectiveMealTimes } from '../../db/settings';
 
+// iOS-style colourful tiles: one gradient per row so sections are easy to scan.
+const TILE: Record<string, string> = {
+  profile: 'from-[#D9FA79] to-[#8FC41E] text-[#14200A]', routines: 'from-[#6FF0C0] to-[#1C9E70] text-white', exercises: 'from-[#7CC4FF] to-[#2D6FD6] text-white',
+  preferences: 'from-[#C9A2FF] to-[#7347D9] text-white', reminders: 'from-[#FFB36B] to-[#E5602B] text-white', health: 'from-[#FF8FB3] to-[#D43C6E] text-white',
+  ai: 'from-[#F5E07A] to-[#C99A1E] text-[#2A1F05]', backup: 'from-[#8FE3FF] to-[#2793C4] text-white', developer: 'from-[#B9C2B8] to-[#5E675E] text-white', reset: 'from-[#FF8A7A] to-[#C93A2B] text-white',
+};
+
 function Row({ to, icon, title, sub }: { to: string; icon: ReactNode; title: string; sub?: string }) {
+  const tile = TILE[to.split('/').pop() ?? ''] ?? TILE.developer;
   return (
-    <Link to={to} className="flex items-center gap-3.5 px-4 py-3 min-h-[64px] active:bg-track">
-      <div className="h-10 w-10 rounded-[14px] bg-soft text-primary flex items-center justify-center shrink-0">{icon}</div>
+    <Link to={to} className="flex items-center gap-3.5 px-4 py-3 min-h-[64px] active:bg-track active:scale-[0.99]">
+      <div className={`h-10 w-10 rounded-[13px] bg-gradient-to-br ${tile} flex items-center justify-center shrink-0 shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_6px_14px_-6px_rgb(0_0_0/0.5)]`}>{icon}</div>
       <div className="flex-1 min-w-0">
         <div className="font-bold">{title}</div>
         {sub && <div className="text-[13px] text-muted truncate">{sub}</div>}
@@ -75,6 +85,16 @@ export default function SettingsHome() {
     <Page>
       <BackHeader title="Settings" />
       <div className="space-y-4">
+        <Link to="/settings/profile" className="block rounded-card p-5 hero-surface text-white relative overflow-hidden">
+          <div className="flex items-center gap-4">
+            <Avatar size={72} />
+            <div className="flex-1 min-w-0">
+              <div className="text-[22px] font-extrabold truncate">{p?.name || 'Your profile'}</div>
+              <div className="text-white/70 text-[14px]">{p ? `${GOAL_LABELS[p.goal]} · ${p.calorieTarget} kcal · ${p.proteinG} g protein` : 'Add your details'}</div>
+              <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[13px] font-semibold">Edit profile <ChevronRight size={14} /></div>
+            </div>
+          </div>
+        </Link>
         <InstallCard />
         <div className="card divide-y divide-line overflow-hidden">
           <Row to="/settings/profile" icon={<User size={20} />} title="Profile & goals" sub={p ? `${p.calorieTarget} kcal · ${p.proteinG} g protein` : undefined} />

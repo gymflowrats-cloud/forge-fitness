@@ -37,10 +37,10 @@ export function AlertRow({ children, tone = 'warn', icon }: { children: ReactNod
   );
 }
 
-export function EmptyState({ icon, title, sub, action }: { icon: ReactNode; title: string; sub?: string; action?: ReactNode }) {
+export function EmptyState({ icon, art, title, sub, action }: { icon?: ReactNode; art?: ReactNode; title: string; sub?: string; action?: ReactNode }) {
   return (
     <div className="card p-8 text-center flex flex-col items-center">
-      <div className="h-16 w-16 rounded-[20px] bg-track text-primary flex items-center justify-center mb-4">{icon}</div>
+      {art ? <div className="mb-2 -mt-3">{art}</div> : <div className="h-16 w-16 rounded-[20px] bg-track text-primary flex items-center justify-center mb-4">{icon}</div>}
       <div className="text-[18px] font-bold">{title}</div>
       {sub && <div className="text-muted text-[15px] mt-1 max-w-[280px]">{sub}</div>}
       {action && <div className="mt-5 w-full">{action}</div>}

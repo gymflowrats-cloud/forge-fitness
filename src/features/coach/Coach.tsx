@@ -1,3 +1,4 @@
+import { CoachOrb } from '../today/CoachCard';
 import { createPortal } from 'react-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowUp, Check, Loader2, Sparkles, Trash2, WifiOff, Wand2 } from 'lucide-react';
@@ -92,7 +93,7 @@ export default function Coach() {
   if (!configured)
     return (
       <Page>
-        <PageTitle title="Coach" sub="Your AI training partner" />
+        <PageTitle title="Coach" sub="Your AI training partner" art={<CoachOrb size={84} />} />
         <div className="rounded-card p-6 text-white hero-surface">
           <div className="h-14 w-14 rounded-[18px] bg-white text-[rgb(var(--c-hero-to))] flex items-center justify-center"><Sparkles size={28} /></div>
           <div className="text-[24px] font-extrabold mt-4">Set up your AI coach</div>
@@ -109,6 +110,7 @@ export default function Coach() {
         title="Coach"
         sub="Answers use only your logged data"
         right={messages.length > 0 ? <button aria-label="Clear chat" className="btn-ghost text-muted" onClick={() => setConfirmClear(true)}><Trash2 size={20} /></button> : undefined}
+        art={<CoachOrb size={84} />}
       />
       {!online && (
         <div className="card px-4 py-3 mb-3 flex items-center gap-3 text-warn font-semibold"><WifiOff size={20} /> Coach needs internet. Your logging still works offline.</div>

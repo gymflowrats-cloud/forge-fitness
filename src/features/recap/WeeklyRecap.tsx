@@ -1,3 +1,4 @@
+import { FlameArt } from '../../components/Art';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Award, ChevronLeft, ChevronRight, Dumbbell, Footprints, Moon, Scale, Share2, Trophy, Utensils } from 'lucide-react';
 import { useState } from 'react';
@@ -169,7 +170,8 @@ export default function WeeklyRecap() {
         <div className="card p-8 text-center text-muted">Nothing logged this week.</div>
       ) : (
         <div className="space-y-3">
-          <div className="rounded-card p-6 text-white hero-surface shadow-float">
+          <div className="relative overflow-hidden rounded-card p-6 text-white hero-surface shadow-float">
+            <div className="absolute -right-4 -top-3 opacity-90"><FlameArt size={110} /></div>
             <div className="text-white/70 text-[13px] font-semibold uppercase tracking-wider">Week in review</div>
             <div className="text-[28px] font-extrabold leading-tight mt-1">{r.headline}</div>
             <div className="mt-4 flex gap-6">

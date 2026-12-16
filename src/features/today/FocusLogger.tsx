@@ -308,7 +308,7 @@ export function FocusLogger({
                   onClick={() => setSelSetId(s.id)}
                   aria-label={`Set ${i + 1}${s.completed ? ' done' : ''}`}
                   className={`relative shrink-0 min-w-[60px] h-12 rounded-2xl px-2.5 flex flex-col items-center justify-center border-2 transition-colors ${
-                    s.completed ? 'bg-success text-white border-success' : on ? 'border-primary bg-card' : 'border-line bg-track/50 text-muted'
+                    s.completed ? 'bg-success text-[#0B1A0E] border-success check-pop shadow-[0_0_16px_-4px_rgb(var(--c-success)/0.8)]' : on ? 'border-primary bg-card' : 'border-line bg-track/50 text-muted'
                   } ${on && s.completed ? 'ring-2 ring-primary ring-offset-2 ring-offset-card' : ''}`}
                 >
                   <span className="text-[11px] font-bold opacity-80">{s.setType === 'warmup' ? 'W' : s.setType === 'drop' ? `D` : s.setType === 'failure' ? 'F' : `Set ${wi}`}</span>
@@ -354,7 +354,7 @@ export function FocusLogger({
           <button
             onClick={logSet}
             className={`mt-4 w-full h-16 rounded-[20px] text-[20px] font-extrabold flex items-center justify-center gap-2 shadow-float transition-transform active:scale-[0.97] ${
-              sel.completed ? 'bg-success text-white' : 'bg-accent text-accent-ink'
+              sel.completed ? 'bg-success text-[#0B1A0E]' : 'bg-accent text-accent-ink glow-breathe'
             } ${pop ? 'animate-pop' : ''}`}
           >
             <Check size={26} strokeWidth={3} /> {sel.completed ? 'Saved · next' : `Log set ${selIdx + 1}`}

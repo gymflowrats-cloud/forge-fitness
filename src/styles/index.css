@@ -137,6 +137,7 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
   .btn-secondary { @apply min-h-[44px] rounded-full bg-track text-ink font-semibold px-4 flex items-center justify-center gap-1.5 active:scale-[0.97] transition-transform; }
   .btn-ghost { @apply min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center active:bg-track transition-colors; }
   .input { @apply w-full min-h-[52px] rounded-btn bg-card border border-line px-4 text-[16px] text-ink placeholder:text-muted/70 outline-none focus:border-primary transition-colors; }
+  .input:focus { box-shadow: 0 0 0 4px rgb(var(--c-primary) / 0.16), 0 0 24px -6px rgb(var(--c-primary) / 0.45); }
   .label { @apply block text-sm font-medium text-muted mb-1.5; }
   .section-label { @apply text-xs font-bold tracking-wider uppercase text-muted; }
   .h-title { @apply text-[32px] leading-tight font-extrabold tracking-tight; }
@@ -149,6 +150,7 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
   html.sporty .num { font-family: 'Barlow Condensed', 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 700; letter-spacing: 0.005em; font-variant-numeric: tabular-nums; }
   /* Hero surface: palette gradient + soft accent glow + faint grain. */
   .hero-surface {
+    position: relative; overflow: hidden; isolation: isolate;
     background-color: rgb(var(--c-hero-to));
     background-image:
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
@@ -190,6 +192,10 @@ html[data-palette='volt'] .hero-surface { box-shadow: inset 0 1px 0 rgb(255 255 
 @keyframes page-in-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes orb-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes shimmer { 0%, 70% { transform: translateX(-120%) skewX(-18deg); } 100% { transform: translateX(260%) skewX(-18deg); } }
+@keyframes tab-pop { 0% { transform: scale(0.7) translateY(4px); } 55% { transform: scale(1.22) translateY(-3px); } 100% { transform: scale(1.1) translateY(-1px); } }
+@keyframes check-pop { 0% { transform: scale(0.4) rotate(-20deg); opacity: 0; } 60% { transform: scale(1.25) rotate(4deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+@keyframes glow-breathe { 0%, 100% { box-shadow: 0 0 0 0 rgb(var(--c-primary) / 0.0); } 50% { box-shadow: 0 0 28px 2px rgb(var(--c-primary) / 0.28); } }
 @keyframes orb-pulse { 0%, 100% { opacity: 0.55; transform: scale(1); } 50% { opacity: 0.9; transform: scale(1.06); } }
 @media (prefers-reduced-motion: no-preference) {
   .page-up { animation: page-in-up 320ms cubic-bezier(.2,.8,.2,1) both; }
@@ -201,6 +207,15 @@ html[data-palette='volt'] .hero-surface { box-shadow: inset 0 1px 0 rgb(255 255 
   .stagger > *:nth-child(4) { animation-delay: 120ms; } .stagger > *:nth-child(5) { animation-delay: 160ms; }
   .stagger > *:nth-child(n+6) { animation-delay: 200ms; }
   .orb-float { animation: orb-float 4s ease-in-out infinite; }
+  /* A soft light band sweeps across hero cards every few seconds. */
+  .hero-surface::after {
+    content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 45%; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.10), transparent);
+    animation: shimmer 6.5s ease-in-out infinite;
+  }
+  .tab-pop { animation: tab-pop 480ms cubic-bezier(.3,1.4,.5,1) both; }
+  .check-pop { animation: check-pop 420ms cubic-bezier(.3,1.4,.5,1) both; }
+  .glow-breathe { animation: glow-breathe 3.2s ease-in-out infinite; }
   .orb-pulse { animation: orb-pulse 3s ease-in-out infinite; }
 }
 /* Springy press on anything tappable. */

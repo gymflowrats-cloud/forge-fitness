@@ -1,3 +1,4 @@
+import { useScrolled } from '../hooks/useMotion';
 import { ChevronDown, ChevronLeft, ChevronRight, Dumbbell, Utensils, Ruler, ChartPie, Sparkles, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -43,7 +44,7 @@ export function TabBar() {
           >
             {({ isActive }) => (
               <>
-                <Icon size={24} strokeWidth={isActive ? 2.3 : 1.8} fill={isActive && FILLABLE.has(to) ? 'currentColor' : 'none'} className={`transition-transform duration-300 ${isActive ? '-translate-y-px scale-110' : ''}`} />
+                <Icon key={isActive ? 'on' : 'off'} size={24} strokeWidth={isActive ? 2.3 : 1.8} fill={isActive && FILLABLE.has(to) ? 'currentColor' : 'none'} className={isActive ? 'tab-pop drop-shadow-[0_0_8px_rgb(var(--c-primary)/0.6)]' : ''} />
                 <span>{label}</span>
               </>
             )}
@@ -79,10 +80,34 @@ export function Page({ children, className = '' }: { children: ReactNode; classN
   );
 }
 
+/** Frosted bar that slides in at the top once the large title scrolls away (iOS-style). */
+function CompactBar({ title, back }: { title: ReactNode; back?: boolean }) {
+  const shown = useScrolled(64);
+  const nav = useNavigate();
+  return createPortal(
+    <div
+      aria-hidden={!shown}
+      className={`fixed inset-x-0 top-0 z-30 transition-all duration-300 ease-out ${shown ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-3 pointer-events-none'}`}
+    >
+      <div className="bg-bg/70 backdrop-blur-2xl border-b border-line" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+        <div className="mx-auto max-w-md h-12 px-2 grid grid-cols-[44px_1fr_44px] items-center">
+          {back ? (
+            <button aria-label="Back" className="btn-ghost !min-h-[40px] !min-w-[40px]" onClick={() => nav(-1)}><ChevronLeft size={24} strokeWidth={2.4} /></button>
+          ) : <span />}
+          <div className="text-center text-[16px] font-extrabold truncate">{title}</div>
+          <span />
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 /** "Welcome back / Name" header with optional right slot. */
-export function WelcomeHeader({ name, right, sub = 'Welcome back', onTitleClick }: { name: ReactNode; right?: ReactNode; sub?: string; onTitleClick?: () => void }) {
+export function WelcomeHeader({ name, right, sub = 'Welcome back', onTitleClick, compactTitle }: { name: ReactNode; right?: ReactNode; sub?: string; onTitleClick?: () => void; compactTitle?: string }) {
   return (
     <header className="flex items-center justify-between gap-3 pt-2 pb-4">
+      <CompactBar title={compactTitle ?? name} />
       {onTitleClick ? (
         <button className="min-w-0 text-left" onClick={onTitleClick} aria-label="Change day or workout">
           <div className="text-[13px] text-muted flex items-center gap-1">Change day or workout <ChevronDown size={14} /></div>
@@ -99,14 +124,15 @@ export function WelcomeHeader({ name, right, sub = 'Welcome back', onTitleClick 
   );
 }
 
-export function PageTitle({ title, sub, right }: { title: string; sub?: ReactNode; right?: ReactNode }) {
+export function PageTitle({ title, sub, right, art }: { title: string; sub?: ReactNode; right?: ReactNode; art?: ReactNode }) {
   return (
-    <header className="flex items-start justify-between gap-3 pt-2 pb-4">
+    <header className="flex items-center justify-between gap-3 pt-2 pb-4">
+      <CompactBar title={title} />
       <div className="min-w-0">
         <h1 className="h-title">{title}</h1>
         {sub && <div className="text-[15px] text-muted mt-0.5">{sub}</div>}
       </div>
-      {right}
+      {right ?? (art && <div className="-my-3 -mr-2 shrink-0">{art}</div>)}
     </header>
   );
 }
@@ -159,6 +185,7 @@ export function BackHeader({ title, right }: { title: string; right?: ReactNode 
   const nav = useNavigate();
   return (
     <div className="grid grid-cols-[48px_1fr_48px] items-center pt-1 pb-3 -mx-2">
+      <CompactBar title={title} back />
       <button aria-label="Back" className="btn-ghost" onClick={() => nav(-1)}>
         <ChevronLeft size={28} strokeWidth={2.4} />
       </button>

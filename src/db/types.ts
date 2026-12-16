@@ -27,6 +27,8 @@ export interface Profile {
   goalWeight: number | null; // lb
   startWeight: number | null; // lb
   checkInDay: number; // 0-6
+  /** Id in the photos table of the profile picture. */
+  photoId?: string | null;
   createdAt: string;
 }
 

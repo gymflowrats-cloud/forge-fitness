@@ -1,3 +1,5 @@
+import { CountUp } from '../../components/CountUp';
+import { DropArt } from '../../components/Art';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Apple, BookmarkPlus, CopyPlus, Moon, Sun, Sunrise, UtensilsCrossed, GlassWater, Minus, MoreHorizontal, Plus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -78,12 +80,12 @@ export default function Food() {
         <div className="flex items-center gap-5">
           <Ring value={t.calories} max={goal}>
             <div className="text-[11px] text-white/70">{over ? 'over' : 'left'}</div>
-            <div className="num text-[28px] font-extrabold tabular leading-none">{fmtInt(Math.abs(remaining))}</div>
+            <div className="num text-[28px] font-extrabold tabular leading-none"><CountUp value={Math.abs(remaining)} /></div>
             <div className="text-[11px] text-white/70">kcal</div>
           </Ring>
           <div className="min-w-0">
             <div className="text-white/75 text-[15px]">Eaten</div>
-            <div className="num text-[46px] font-extrabold tracking-tight tabular leading-tight">{fmtInt(t.calories)}</div>
+            <div className="num text-[46px] font-extrabold tracking-tight tabular leading-tight"><CountUp value={t.calories} /></div>
             <div className="text-white/75 text-[15px]">of {fmtInt(goal)} kcal goal</div>
           </div>
         </div>
@@ -92,7 +94,7 @@ export default function Food() {
             <div key={m.k} className="min-w-0">
               <div className="text-[13px] text-white/70">{m.k}</div>
               <div className="text-[15px] font-bold tabular whitespace-nowrap">
-                {Math.round(m.v)}<span className="text-white/60 text-[12px]">/{m.g}g</span>
+                <CountUp value={m.v} /><span className="text-white/60 text-[12px]">/{m.g}g</span>
               </div>
               <ProgressBar light value={m.v} max={m.g} className="mt-1.5 !h-1.5" />
             </div>
@@ -143,7 +145,8 @@ export default function Food() {
               {items.length > 0 && (
                 <div className="divide-y divide-line">
                   {items.map((l) => (
-                    <div key={l.id} className="flex items-center gap-3 pl-5 pr-2 py-2.5">
+                    <div key={l.id} className="flex items-center gap-3 pl-4 pr-2 py-2.5 animate-fade-in">
+                      <FoodAvatar name={l.name} />
                       <button className="flex-1 min-w-0 text-left" onClick={() => setEditing(l)}>
                         <div className="font-semibold truncate">{l.name}{l.source !== 'manual' && <span className="ml-1.5 text-[10px] font-bold uppercase text-primary bg-soft rounded px-1.5 py-0.5 align-middle">{l.source}</span>}</div>
                         <div className="text-[13px] text-muted truncate">{l.servings !== 1 ? `${l.servings} × · ` : ''}P{Math.round(l.protein)} · C{Math.round(l.carbs)} · F{Math.round(l.fat)}{l.fiber ? ` · Fb${Math.round(l.fiber)}` : ''}</div>
@@ -169,8 +172,9 @@ export default function Food() {
         })}
 
         <section className="card p-5">
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="-my-3 -ml-2"><DropArt size={64} /></div>
+            <div className="flex-1 min-w-0">
               <h3 className="text-[18px] font-extrabold">Water</h3>
               <div className="text-[13px] text-muted">{waterOz} / {s.waterGoalOz} oz</div>
             </div>
@@ -274,6 +278,18 @@ function MealIcon({ meal }: { meal: string }) {
   return (
     <div className="h-11 w-11 shrink-0 rounded-[15px] bg-soft text-primary flex items-center justify-center shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]">
       <Icon size={21} />
+    </div>
+  );
+}
+
+const FOOD_GRADS = ['from-[#D9FA79] to-[#8FC41E]', 'from-[#FFB36B] to-[#E5602B]', 'from-[#6FF0C0] to-[#1C9E70]', 'from-[#FF8FB3] to-[#D43C6E]', 'from-[#7CC4FF] to-[#2D6FD6]', 'from-[#F5E07A] to-[#C99A1E]', 'from-[#C9A2FF] to-[#7347D9]'];
+/** Rounded tile with the food's first letter on a colour picked from its name (same food, same colour). */
+function FoodAvatar({ name }: { name: string }) {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return (
+    <div className={`h-10 w-10 shrink-0 rounded-[13px] bg-gradient-to-br ${FOOD_GRADS[h % FOOD_GRADS.length]} text-[#10160B] font-extrabold text-[16px] flex items-center justify-center shadow-[inset_0_1px_0_rgb(255_255_255/0.4)]`}>
+      {(name.trim()[0] ?? '•').toUpperCase()}
     </div>
   );
 }

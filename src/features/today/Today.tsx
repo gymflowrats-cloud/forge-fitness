@@ -1,5 +1,6 @@
+import { DumbbellArt, MoonArt } from '../../components/Art';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CalendarCheck, Coffee, Database, Flag, LayoutList, Plus, Ruler, Settings, Target, Trophy, Utensils } from 'lucide-react';
+import { Database, Flag, LayoutList, Plus, Ruler, Target, Trophy, Utensils } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { HeroCard, HeroPill, HeroSplit } from '../../components/Card';
@@ -26,6 +27,7 @@ import { FocusLogger } from './FocusLogger';
 import { RestTimerBar } from './RestTimerBar';
 import { WearableCard } from '../../components/WearableCard';
 import { FatigueCard } from './FatigueCard';
+import { Avatar } from '../../components/Avatar';
 import { CoachCard } from './CoachCard';
 import { WeeklyRecapBanner } from './WeeklyRecapBanner';
 
@@ -137,6 +139,7 @@ export default function Today() {
       <WelcomeHeader
         sub={isToday ? `${prettyDate(date, 'EEEE, d MMM')} · Hi ${profile?.name ?? ''}` : prettyDate(date, 'EEEE, MMM d')}
         name={compact ? dayName : titleNode}
+        compactTitle={dayName}
         onTitleClick={compact ? () => setShowPickers(true) : undefined}
         right={
           <div className="flex gap-2 shrink-0">
@@ -149,8 +152,8 @@ export default function Today() {
                 {focusMode ? <LayoutList size={21} /> : <Target size={21} />}
               </button>
             )}
-            <button aria-label="Settings" className="h-12 w-12 rounded-full bg-card border border-line shadow-card flex items-center justify-center" onClick={() => nav('/settings')}>
-              <Settings size={22} />
+            <button aria-label="Profile and settings" onClick={() => nav('/settings')}>
+              <Avatar size={50} />
             </button>
           </div>
         }
@@ -193,13 +196,13 @@ export default function Today() {
 
       {!session && templatesQ && templates.length === 0 && (
         <div className="mt-5">
-          <EmptyState icon={<CalendarCheck size={30} />} title="Set up your routine" sub="Create workout templates and map them to weekdays — then today's workout loads automatically." action={<button className="btn-primary" onClick={() => nav('/settings/routines')}>Open routine builder</button>} />
+          <EmptyState art={<DumbbellArt size={110} />} title="Set up your routine" sub="Create workout templates and map them to weekdays — then today's workout loads automatically." action={<button className="btn-primary" onClick={() => nav('/settings/routines')}>Open routine builder</button>} />
         </div>
       )}
 
       {!session && templates.length > 0 && (
         <div className="mt-5 card p-6">
-          <div className="h-14 w-14 rounded-[18px] bg-soft text-primary flex items-center justify-center"><Coffee size={28} /></div>
+          <div className="-my-2 -ml-2">{isToday && !scheduledTemplate ? <MoonArt size={96} /> : <DumbbellArt size={96} />}</div>
           <div className="text-[22px] font-extrabold mt-4">{isToday ? (scheduledTemplate ? 'Loading workout…' : 'Rest day. Recover well.') : `Nothing logged on ${prettyDate(date)}`}</div>
           <p className="text-muted mt-1">
             {isToday ? 'Muscles grow while you rest. Walk, stretch, eat your protein.' : 'Pick a workout above to log it for this day.'}

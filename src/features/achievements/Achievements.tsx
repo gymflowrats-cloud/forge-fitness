@@ -1,3 +1,4 @@
+import { TrophyArt } from '../../components/Art';
 import { Award, Lock } from 'lucide-react';
 import { ProgressBar } from '../../components/Controls';
 import { BackHeader, Page } from '../../components/Layout';
@@ -11,7 +12,7 @@ const GROUPS: AchievementGroup[] = ['Strength', 'Records', 'Consistency', 'Habit
 function Badge({ a }: { a: Achievement }) {
   return (
     <div className={`card p-3.5 flex flex-col gap-2 ${a.unlocked ? '' : 'opacity-75'}`}>
-      <div className={`h-12 w-12 rounded-full flex items-center justify-center ${a.unlocked ? 'bg-gold/20 text-gold' : 'bg-track text-muted'}`}>
+      <div className={`h-12 w-12 rounded-full flex items-center justify-center ${a.unlocked ? 'bg-gradient-to-br from-[#FFF2C2] via-[#F5C85C] to-[#B07A12] text-[#3A2A05] shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_8px_20px_-8px_rgb(245_200_92/0.7)]' : 'bg-track text-muted'}`}>
         {a.unlocked ? <Award size={26} /> : <Lock size={20} />}
       </div>
       <div>
@@ -39,7 +40,7 @@ export function AchievementsSummary({ onClick }: { onClick: () => void }) {
   const next = list.filter((a) => !a.unlocked && a.progress).sort((a, b) => b.progress!.cur / b.progress!.target - a.progress!.cur / a.progress!.target)[0];
   return (
     <button onClick={onClick} className="card p-4 w-full text-left flex items-center gap-3 active:scale-[0.99] transition-transform">
-      <div className="h-12 w-12 rounded-full bg-gold/20 text-gold flex items-center justify-center shrink-0"><Award size={26} /></div>
+      <div className="-my-3 -ml-2 shrink-0"><TrophyArt size={64} /></div>
       <div className="flex-1 min-w-0">
         <div className="font-extrabold">Achievements <span className="num tabular text-muted font-bold ml-1">{got.length}/{list.length}</span></div>
         <div className="text-[13px] text-muted truncate">{next ? `Next up: ${next.title} (${fmtInt(next.progress!.cur)}/${fmtInt(next.progress!.target)})` : 'All unlocked. Legend.'}</div>
@@ -54,7 +55,8 @@ export default function Achievements() {
   return (
     <Page>
       <BackHeader title="Achievements" />
-      <div className="rounded-card p-5 text-white hero-surface shadow-float mb-5">
+      <div className="relative overflow-hidden rounded-card p-5 text-white hero-surface shadow-float mb-5">
+        <div className="absolute -right-3 -top-2"><TrophyArt size={120} /></div>
         <div className="text-white/75 text-[14px]">Unlocked</div>
         <div className="num text-[52px] font-extrabold leading-tight tabular">{got} <span className="text-white/60 text-[28px]">/ {list.length}</span></div>
         <div className="h-2 rounded-full bg-white/20 overflow-hidden mt-2"><div className="h-full bg-accent rounded-full" style={{ width: `${list.length ? (got / list.length) * 100 : 0}%` }} /></div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { fiberTarget } from '../../db/food';
 import { Field, NumberInput, SegmentedControl } from '../../components/Controls';
 import { toast } from '../../components/Feedback';
+import { AvatarUploader } from '../../components/Avatar';
 import { setSetting } from '../../db/settings';
 import { BackHeader, Page } from '../../components/Layout';
 import { db } from '../../db/db';
@@ -34,7 +35,9 @@ export default function ProfileSettings() {
     toast(`Suggested ${t.calories} kcal (maintenance ≈ ${t.tdee})`);
   }
   async function save() {
-    await db.profile.put(draft!);
+    // Keep whatever photo is stored now (it's saved instantly by the uploader).
+    const cur = await db.profile.get('me');
+    await db.profile.put({ ...draft!, photoId: cur?.photoId ?? null });
     await setSetting('onboarded', true);
     toast('Saved', 'success');
   }
@@ -43,6 +46,7 @@ export default function ProfileSettings() {
     <Page>
       <BackHeader title="Profile & goals" />
       <div className="space-y-4">
+        <AvatarUploader onChange={(photoId) => setDraft((d) => (d ? { ...d, photoId } : d))} />
         <Field label="Name">
           <input className="input" value={draft.name} onChange={(e) => set('name', e.target.value)} />
         </Field>
