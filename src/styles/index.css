@@ -196,6 +196,8 @@ html[data-palette='volt'] .hero-surface { box-shadow: inset 0 1px 0 rgb(255 255 
 @keyframes tab-pop { 0% { transform: scale(0.7) translateY(4px); } 55% { transform: scale(1.22) translateY(-3px); } 100% { transform: scale(1.1) translateY(-1px); } }
 @keyframes check-pop { 0% { transform: scale(0.4) rotate(-20deg); opacity: 0; } 60% { transform: scale(1.25) rotate(4deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
 @keyframes glow-breathe { 0%, 100% { box-shadow: 0 0 0 0 rgb(var(--c-primary) / 0.0); } 50% { box-shadow: 0 0 28px 2px rgb(var(--c-primary) / 0.28); } }
+@keyframes burst-ring { from { transform: scale(0.7); opacity: 0.9; } to { transform: scale(2.1); opacity: 0; } }
+@keyframes spark { from { transform: rotate(var(--a)) translateX(10px) scale(1); opacity: 1; } to { transform: rotate(var(--a)) translateX(64px) scale(0.2); opacity: 0; } }
 @keyframes orb-pulse { 0%, 100% { opacity: 0.55; transform: scale(1); } 50% { opacity: 0.9; transform: scale(1.06); } }
 @media (prefers-reduced-motion: no-preference) {
   .page-up { animation: page-in-up 320ms cubic-bezier(.2,.8,.2,1) both; }
@@ -216,6 +218,8 @@ html[data-palette='volt'] .hero-surface { box-shadow: inset 0 1px 0 rgb(255 255 
   .tab-pop { animation: tab-pop 480ms cubic-bezier(.3,1.4,.5,1) both; }
   .check-pop { animation: check-pop 420ms cubic-bezier(.3,1.4,.5,1) both; }
   .glow-breathe { animation: glow-breathe 3.2s ease-in-out infinite; }
+  .burst-ring { animation: burst-ring 650ms cubic-bezier(.2,.8,.2,1) forwards; }
+  .spark { animation: spark 620ms cubic-bezier(.2,.8,.2,1) forwards; }
   .orb-pulse { animation: orb-pulse 3s ease-in-out infinite; }
 }
 /* Springy press on anything tappable. */

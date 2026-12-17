@@ -1,4 +1,5 @@
-import { Check, ChevronRight, Disc3, Link2, Minus, MoreHorizontal, NotebookPen, Plus, SkipForward, TrendingUp, Trophy, Undo2 } from 'lucide-react';
+import { Repeat, Route, Timer, Weight } from 'lucide-react';
+import { Check, ChevronRight, Disc3, Link2, Minus, MoreHorizontal, NotebookPen, Plus, SkipForward, Sparkles, TrendingUp, Trophy, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from '../../components/Feedback';
 import { celebrate } from '../../components/Celebrate';
@@ -8,6 +9,8 @@ import type { Exercise, ExerciseType, SessionExercise, SetType, WorkoutSet } fro
 import { addSet, applyToOpenWorkingSets, toggleSetComplete, toggleSupersetWithNext, updateSet } from '../../db/workouts';
 import { suggestNext } from '../../lib/progression';
 import { PlateSheet } from './PlateSheet';
+import { MorphButton } from '../../components/MorphButton';
+import { MuscleTile } from '../../components/MuscleIcon';
 import { HistoryChip } from './ExerciseHistory';
 import { SetOptionsSheet } from './SetOptionsSheet';
 import { fmtNum } from '../../lib/format';
@@ -26,10 +29,11 @@ function BigStepper({ label, unit, value, step, decimals = 1, onChange }: { labe
     vibrate(8);
     onChange(Math.max(0, round((value ?? 0) + d)));
   };
-  const btn = 'h-[60px] w-11 shrink-0 rounded-[18px] bg-track flex items-center justify-center active:scale-90 transition-transform';
+  const btn = 'h-[56px] w-10 shrink-0 rounded-full bg-white/[0.06] border border-line text-primary flex items-center justify-center active:scale-90 active:bg-primary/20 transition-transform';
+  const UnitIcon = label === 'reps' ? Repeat : label === 'seconds' || label === 'minutes' ? Timer : label === 'distance' ? Route : Weight;
   return (
-    <div className="min-w-0">
-      <div className="text-[11px] font-bold text-muted uppercase tracking-wide text-center mb-1">{unit}</div>
+    <div className="min-w-0 rounded-[22px] bg-black/20 border border-line p-1 pt-2">
+      <div className="text-[11px] font-bold text-muted uppercase tracking-wide text-center mb-1 flex items-center justify-center gap-1"><UnitIcon size={12} className="text-primary" /> {unit}</div>
       <div className="flex items-center gap-0.5">
         <button aria-label={`Decrease ${label}`} onClick={() => bump(-step)} className={btn}>
           <Minus size={24} strokeWidth={2.6} />
@@ -178,7 +182,7 @@ export function FocusLogger({
       if (nextInGroup) {
         const wrapped = groupMembers.indexOf(nextInGroup) <= gi;
         if (wrapped) startRest(current.restSec ?? 90, `next: ${exMap.get(nextInGroup.exerciseId)?.name}`);
-        if (nextInGroup.id !== current.id) setTimeout(() => setViewId(nextInGroup.id), 350);
+        if (nextInGroup.id !== current.id) setTimeout(() => setViewId(nextInGroup.id), 950);
         return;
       }
     }
@@ -187,7 +191,7 @@ export function FocusLogger({
       const idx = active.findIndex((x) => x.id === current.id);
       const next = [...active.slice(idx + 1), ...active.slice(0, idx)].find((x) => x.id !== current.id && hasOpen(x.id));
       startRest(current.restSec ?? 90, next ? `next: ${exMap.get(next.exerciseId)?.name}` : ex?.name);
-      setTimeout(() => setViewId(next?.id ?? null), 450);
+      setTimeout(() => setViewId(next?.id ?? null), 950);
     }
   }
 
@@ -210,14 +214,13 @@ export function FocusLogger({
                 setViewId(s.id);
                 setSelSetId(null);
               }}
-              className={`shrink-0 min-h-[44px] rounded-full px-3.5 border text-[14px] font-semibold flex items-center gap-1.5 transition-colors ${
-                on ? 'bg-primary border-primary text-primary-ink' : complete ? 'bg-success/15 border-transparent text-success' : 'bg-card border-line'
+              className={`shrink-0 min-h-[48px] rounded-full pl-1.5 pr-3.5 border text-[14px] font-semibold flex items-center gap-2 transition-all duration-300 ${
+                on ? 'bg-[linear-gradient(135deg,#F1FFC4,#D9FA79_45%,#B4E43A)] border-transparent text-[#11180A] shadow-[0_8px_20px_-8px_rgb(200_246_70/0.7)]' : complete ? 'bg-success/15 border-transparent text-success' : 'bg-card border-line'
               }`}
             >
-              {complete && <Check size={15} strokeWidth={3} />}
+              <MiniRing done={done} total={list.length} on={on} />
               {s.group && <Link2 size={14} className={on ? 'opacity-80' : 'text-accent'} aria-label="Superset" />}
               <span className="max-w-[130px] truncate">{exMap.get(s.exerciseId)?.name}</span>
-              <span className={`tabular text-[12px] ${on ? 'opacity-70' : 'text-muted'}`}>{done}/{list.length}</span>
             </button>
           );
         })}
@@ -235,8 +238,9 @@ export function FocusLogger({
           <button className="btn-secondary w-full !rounded-btn min-h-[48px] mt-2" onClick={onAddExercise}><Plus size={18} /> Add another exercise</button>
         </div>
       ) : current && sel ? (
-        <div className="card p-4">
-          <div className="flex items-start gap-2">
+        <div key={current.id} className="card p-4 animate-fade-in">
+          <div className="flex items-start gap-3">
+            <MuscleTile muscle={ex?.primaryMuscle} />
             <div className="flex-1 min-w-0">
               <h3 className="text-[22px] font-extrabold leading-tight">{ex?.name}</h3>
               <div className="flex items-center gap-2 mt-1 flex-wrap text-[13px]">
@@ -279,17 +283,18 @@ export function FocusLogger({
           {sugg && !suggApplied ? (
             <div className="mt-3 space-y-2">
               {sugg && sugHead && !suggApplied && (
-                <div className="rounded-2xl bg-accent/[0.14] px-3 py-2.5 flex items-center gap-3">
-                  <TrendingUp size={20} className="text-accent shrink-0" />
+                <div className="rounded-[20px] px-3.5 py-3 flex items-center gap-3 text-[#11180A] bg-[linear-gradient(135deg,#F1FFC4_0%,#D9FA79_45%,#B4E43A_100%)] shadow-[0_12px_28px_-14px_rgb(200_246_70/0.7)]">
+                  <span className="h-10 w-10 shrink-0 rounded-full bg-[#11180A] text-[#D9FA79] flex items-center justify-center"><TrendingUp size={19} /></span>
                   <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider opacity-70"><Sparkles size={11} /> Coach tip</div>
                     <div className="font-extrabold text-[15px] tabular">
                       Try {sugHead.weight ? `${fmtNum(toDispW(sugHead.weight, units), 2)} ${wUnit(units)} × ` : ''}{sugHead.reps}
                       {!sugHead.weight ? ' reps' : ''}
-                      {sugRest && <span className="font-semibold text-muted text-[13px]">, then {sugRest}</span>}
+                      {sugRest && <span className="font-semibold opacity-70 text-[13px]">, then {sugRest}</span>}
                     </div>
-                    <div className="text-[12px] text-muted leading-snug">{sugg.reason}</div>
+                    <div className="text-[12px] opacity-75 leading-snug">{sugg.reason}</div>
                   </div>
-                  <button className="shrink-0 min-h-[40px] rounded-full bg-accent text-accent-ink font-bold px-4 text-[14px]" onClick={() => applyToOpenWorkingSets(current.id, sugg.sets)}>
+                  <button className="shrink-0 min-h-[40px] rounded-full bg-[#11180A] text-[#D9FA79] font-bold px-4 text-[14px]" onClick={() => applyToOpenWorkingSets(current.id, sugg.sets)}>
                     Apply
                   </button>
                 </div>
@@ -307,17 +312,24 @@ export function FocusLogger({
                   key={s.id}
                   onClick={() => setSelSetId(s.id)}
                   aria-label={`Set ${i + 1}${s.completed ? ' done' : ''}`}
-                  className={`relative shrink-0 min-w-[60px] h-12 rounded-2xl px-2.5 flex flex-col items-center justify-center border-2 transition-colors ${
-                    s.completed ? 'bg-success text-[#0B1A0E] border-success check-pop shadow-[0_0_16px_-4px_rgb(var(--c-success)/0.8)]' : on ? 'border-primary bg-card' : 'border-line bg-track/50 text-muted'
-                  } ${on && s.completed ? 'ring-2 ring-primary ring-offset-2 ring-offset-card' : ''}`}
+                  className={`relative shrink-0 min-w-[66px] h-[58px] rounded-[18px] px-2.5 flex flex-col items-center justify-center gap-0.5 border transition-all duration-300 ${
+                    s.completed ? 'bg-primary/[0.16] border-primary/40 text-ink' : on ? 'border-primary bg-card shadow-[0_0_0_3px_rgb(var(--c-primary)/0.18),0_0_22px_-6px_rgb(var(--c-primary)/0.7)] scale-[1.04]' : 'border-line bg-track/40 text-muted'
+                  }`}
                 >
-                  <span className="text-[11px] font-bold opacity-80">{s.setType === 'warmup' ? 'W' : s.setType === 'drop' ? `D` : s.setType === 'failure' ? 'F' : `Set ${wi}`}</span>
-                  <span className="text-[13px] font-bold tabular leading-tight">{describeSet(s, type, units)}</span>
+                  <span className="flex items-center gap-1 text-[11px] font-bold">
+                    {s.completed ? (
+                      <span className="h-4 w-4 rounded-full bg-primary text-primary-ink flex items-center justify-center check-pop"><Check size={11} strokeWidth={3.5} /></span>
+                    ) : on ? (
+                      <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
+                    ) : null}
+                    <span className="opacity-80">{s.setType === 'warmup' ? 'Warm' : s.setType === 'drop' ? 'Drop' : s.setType === 'failure' ? 'Fail' : `Set ${wi}`}</span>
+                  </span>
+                  <span className="text-[14px] font-extrabold tabular leading-tight">{describeSet(s, type, units)}</span>
                   {s.isPR && <Trophy size={14} className="absolute -top-1.5 -right-1.5 text-warn fill-warn" />}
                 </button>
               );
             })}
-            <button aria-label="Add set" onClick={() => addSet(current.id)} className="shrink-0 w-12 h-12 rounded-2xl border-2 border-dashed border-line text-muted flex items-center justify-center">
+            <button aria-label="Add set" onClick={() => addSet(current.id)} className="shrink-0 w-[58px] h-[58px] rounded-[18px] border border-dashed border-line text-muted flex items-center justify-center">
               <Plus size={20} />
             </button>
           </div>
@@ -351,22 +363,24 @@ export function FocusLogger({
             <SetEditor s={sel} type={type} units={units} step={step} />
           </div>
 
-          <button
-            onClick={logSet}
-            className={`mt-4 w-full h-16 rounded-[20px] text-[20px] font-extrabold flex items-center justify-center gap-2 shadow-float transition-transform active:scale-[0.97] ${
-              sel.completed ? 'bg-success text-[#0B1A0E]' : 'bg-accent text-accent-ink glow-breathe'
-            } ${pop ? 'animate-pop' : ''}`}
-          >
-            <Check size={26} strokeWidth={3} /> {sel.completed ? 'Saved · next' : `Log set ${selIdx + 1}`}
-          </button>
+          <div className="mt-4">
+            <MorphButton
+              height={64}
+              onClick={logSet}
+              className={`text-[20px] ${sel.completed ? 'bg-success text-[#0B1A0E]' : 'text-[#11180A] bg-[linear-gradient(135deg,#F1FFC4_0%,#D9FA79_45%,#B4E43A_100%)] shadow-[0_14px_32px_-10px_rgb(200_246_70/0.75)] glow-breathe'} ${pop ? 'animate-pop' : ''}`}
+            >
+              <span className="h-9 w-9 rounded-full bg-[#11180A] text-[#D9FA79] flex items-center justify-center"><Check size={20} strokeWidth={3} /></span>
+              {sel.completed ? 'Saved · next' : `Log set ${selIdx + 1}`}
+            </MorphButton>
+          </div>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {sel.completed ? (
-              <button className="btn-secondary !rounded-btn min-h-[48px]" onClick={() => toggleSetComplete(sel.id, false)}>
+              <button className="min-h-[48px] rounded-full bg-white/[0.06] border border-line font-semibold flex items-center justify-center gap-1.5" onClick={() => toggleSetComplete(sel.id, false)}>
                 <Undo2 size={18} /> Undo
               </button>
             ) : (
               <button
-                className="btn-secondary !rounded-btn min-h-[48px]"
+                className="min-h-[48px] rounded-full bg-white/[0.06] border border-line font-semibold flex items-center justify-center gap-1.5"
                 onClick={async () => {
                   await db.sessionExercises.update(current.id, { skipped: true });
                   setViewId(null);
@@ -377,7 +391,7 @@ export function FocusLogger({
               </button>
             )}
             <button
-              className="btn-secondary !rounded-btn min-h-[48px]"
+              className="min-h-[48px] rounded-full bg-white/[0.06] border border-line font-semibold flex items-center justify-center gap-1.5"
               onClick={() => {
                 const idx = active.findIndex((x) => x.id === current.id);
                 const next = active[idx + 1] ?? active[0];
@@ -404,5 +418,24 @@ export function FocusLogger({
         </button>
       )}
     </div>
+  );
+}
+
+/** Tiny progress ring for the exercise strip: sets done out of total. */
+function MiniRing({ done, total, on }: { done: number; total: number; on: boolean }) {
+  const r = 14;
+  const c = 2 * Math.PI * r;
+  const p = total ? done / total : 0;
+  const complete = total > 0 && done === total;
+  return (
+    <span className="relative h-9 w-9 shrink-0">
+      <svg viewBox="0 0 36 36" className="h-9 w-9 -rotate-90">
+        <circle cx="18" cy="18" r={r} fill="none" stroke={on ? '#11180A' : 'rgb(var(--c-track))'} strokeOpacity={on ? 0.18 : 1} strokeWidth="3.5" />
+        <circle cx="18" cy="18" r={r} fill="none" stroke={on ? '#11180A' : 'rgb(var(--c-primary))'} strokeWidth="3.5" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - p)} style={{ transition: 'stroke-dashoffset 600ms cubic-bezier(.2,.8,.2,1)' }} />
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center text-[11px] font-extrabold tabular">
+        {complete ? <Check size={14} strokeWidth={3.5} /> : `${done}/${total}`}
+      </span>
+    </span>
   );
 }

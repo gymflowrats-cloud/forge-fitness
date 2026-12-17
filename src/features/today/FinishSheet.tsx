@@ -1,3 +1,4 @@
+import { MorphButton } from '../../components/MorphButton';
 import { ArrowDown, ArrowUp, Clock, Dumbbell, ListChecks, Trophy } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { HeroCard } from '../../components/Card';
@@ -35,17 +36,18 @@ export function FinishSheet({ open, onClose, session, units }: { open: boolean; 
       onClose={onClose}
       title={session.status === 'done' ? 'Workout summary' : 'Finish workout'}
       footer={
-        <button
-          className="btn-primary"
+        <MorphButton
+          height={56}
+          className="bg-[linear-gradient(135deg,#F1FFC4_0%,#D9FA79_45%,#B4E43A_100%)] text-[#11180A] text-[17px] shadow-[0_14px_32px_-10px_rgb(200_246_70/0.75)]"
+          afterDone={onClose}
           onClick={async () => {
             await finishSession(session.id, rating, note);
             skipRest();
             toast(session.status === 'done' ? 'Workout updated' : 'Workout saved. Nice work! 💪', 'success');
-            onClose();
           }}
         >
           Save workout
-        </button>
+        </MorphButton>
       }
     >
       {sum && (

@@ -1,3 +1,4 @@
+import { MorphButton } from '../../components/MorphButton';
 import { CountUp } from '../../components/CountUp';
 import { ScaleArt } from '../../components/Art';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -65,7 +66,10 @@ export default function Body() {
   const good = (d: number | null) => (d == null || Math.abs(d) < 0.05 ? undefined : (d < 0) === wantDown ? 'success' : 'danger') as 'success' | 'danger' | undefined;
 
   async function saveWeight() {
-    if (!w) return toast('Enter a weight', 'error');
+    if (!w) {
+      toast('Enter a weight', 'error');
+      throw new Error('invalid');
+    }
     await db.bodyWeights.put({ id: onDate?.id ?? uid(), date, weight: fromDispW(w, units) });
     toast(`Saved ${w} ${wUnit(units)} for ${date === todayKey() ? 'today' : prettyDate(date)}`, 'success');
   }
@@ -120,7 +124,7 @@ export default function Body() {
             <NumberInput ariaLabel="Body weight" value={w} onChange={setW} placeholder={latest ? String(toDispW(latest.weight, units)) : '0'} className="flex-1 min-w-0 h-[60px] bg-transparent text-[30px] font-extrabold tabular outline-none placeholder:text-muted/40" />
             <span className="font-bold text-muted">{wUnit(units)}</span>
           </div>
-          <button className="btn-primary !w-auto px-6" onClick={saveWeight}>Save</button>
+          <div className="w-[110px] shrink-0"><MorphButton height={56} onClick={saveWeight} className="bg-[linear-gradient(135deg,#F1FFC4_0%,#D9FA79_45%,#B4E43A_100%)] text-[#11180A] text-[17px] shadow-[0_14px_32px_-10px_rgb(200_246_70/0.75)]">Save</MorphButton></div>
         </div>
       </div>
 

@@ -1,3 +1,4 @@
+import { FoodIcon } from '../../components/FoodIcon';
 import { CountUp } from '../../components/CountUp';
 import { DropArt } from '../../components/Art';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -146,7 +147,7 @@ export default function Food() {
                 <div className="divide-y divide-line">
                   {items.map((l) => (
                     <div key={l.id} className="flex items-center gap-3 pl-4 pr-2 py-2.5 animate-fade-in">
-                      <FoodAvatar name={l.name} />
+                      <FoodIcon name={l.name} />
                       <button className="flex-1 min-w-0 text-left" onClick={() => setEditing(l)}>
                         <div className="font-semibold truncate">{l.name}{l.source !== 'manual' && <span className="ml-1.5 text-[10px] font-bold uppercase text-primary bg-soft rounded px-1.5 py-0.5 align-middle">{l.source}</span>}</div>
                         <div className="text-[13px] text-muted truncate">{l.servings !== 1 ? `${l.servings} × · ` : ''}P{Math.round(l.protein)} · C{Math.round(l.carbs)} · F{Math.round(l.fat)}{l.fiber ? ` · Fb${Math.round(l.fiber)}` : ''}</div>
@@ -276,20 +277,9 @@ function MealIcon({ meal }: { meal: string }) {
   const m = meal.toLowerCase();
   const Icon = m.includes('break') ? Sunrise : m.includes('lunch') ? Sun : m.includes('dinner') || m.includes('supper') ? Moon : m.includes('snack') ? Apple : UtensilsCrossed;
   return (
-    <div className="h-11 w-11 shrink-0 rounded-[15px] bg-soft text-primary flex items-center justify-center shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]">
+    <div className="h-11 w-11 shrink-0 rounded-[15px] text-[#11180A] flex items-center justify-center bg-[linear-gradient(135deg,#F1FFC4_0%,#D9FA79_45%,#B4E43A_100%)] shadow-[0_8px_20px_-10px_rgb(200_246_70/0.7),inset_0_1px_0_rgb(255_255_255/0.7)]">
       <Icon size={21} />
     </div>
   );
 }
 
-const FOOD_GRADS = ['from-[#D9FA79] to-[#8FC41E]', 'from-[#FFB36B] to-[#E5602B]', 'from-[#6FF0C0] to-[#1C9E70]', 'from-[#FF8FB3] to-[#D43C6E]', 'from-[#7CC4FF] to-[#2D6FD6]', 'from-[#F5E07A] to-[#C99A1E]', 'from-[#C9A2FF] to-[#7347D9]'];
-/** Rounded tile with the food's first letter on a colour picked from its name (same food, same colour). */
-function FoodAvatar({ name }: { name: string }) {
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return (
-    <div className={`h-10 w-10 shrink-0 rounded-[13px] bg-gradient-to-br ${FOOD_GRADS[h % FOOD_GRADS.length]} text-[#10160B] font-extrabold text-[16px] flex items-center justify-center shadow-[inset_0_1px_0_rgb(255_255_255/0.4)]`}>
-      {(name.trim()[0] ?? '•').toUpperCase()}
-    </div>
-  );
-}

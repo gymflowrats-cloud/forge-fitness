@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Stepper } from '../../components/Controls';
 import { celebrate } from '../../components/Celebrate';
 import { SetOptionsSheet } from './SetOptionsSheet';
+import { MuscleTile } from '../../components/MuscleIcon';
 import { HistoryChip } from './ExerciseHistory';
 import { toast } from '../../components/Feedback';
 import { BottomSheet, ConfirmSheet } from '../../components/Sheet';
@@ -127,7 +128,8 @@ export function ExerciseCard({
 
   return (
     <div className="card overflow-hidden">
-      <div className="px-5 pt-4 pb-2 flex items-start gap-2">
+      <div className="px-4 pt-4 pb-2 flex items-start gap-3">
+        <MuscleTile muscle={exercise?.primaryMuscle} size={46} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-[18px] font-extrabold leading-tight">{exercise?.name ?? 'Exercise'}</h3>
@@ -199,7 +201,7 @@ export function ExerciseCard({
                   <button
                     aria-label={s.completed ? `Mark set ${i + 1} not done` : `Complete set ${i + 1}`}
                     onClick={(e) => { e.stopPropagation(); complete(s); }}
-                    className={`relative h-11 w-11 justify-self-center rounded-xl flex items-center justify-center transition-all active:scale-90 ${s.completed ? 'bg-success text-white' : 'bg-track text-muted'}`}
+                    className={`relative h-11 w-11 justify-self-center rounded-xl flex items-center justify-center transition-all active:scale-90 ${s.completed ? 'bg-[linear-gradient(135deg,#F1FFC4,#D9FA79_45%,#B4E43A)] text-[#11180A] shadow-[0_6px_16px_-6px_rgb(200_246_70/0.8)] check-pop' : 'bg-white/[0.06] border border-line text-muted'}`}
                   >
                     <Check size={22} strokeWidth={3} />
                     {s.isPR && <Trophy size={14} className="absolute -top-1.5 -right-1.5 text-warn fill-warn" aria-label="Personal record" />}

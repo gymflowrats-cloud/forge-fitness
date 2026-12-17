@@ -1,3 +1,5 @@
+import { MorphButton } from '../../components/MorphButton';
+import { FoodIcon } from '../../components/FoodIcon';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Camera, Loader2, Minus, Pencil, Plus, Sparkles, Star, Trash2, Wand2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -123,7 +125,10 @@ function ItemsAdd({ date, meal, onDone }: { date: string; meal: string; onDone: 
     return foods.filter((f) => f.name.toLowerCase().includes(q)).sort((a, b) => (b.lastUsedAt ?? '').localeCompare(a.lastUsedAt ?? '')).slice(0, 3);
   };
   const save = async () => {
-    if (!valid.length) return toast('Enter calories for at least one item', 'error');
+    if (!valid.length) {
+      toast('Enter calories for at least one item', 'error');
+      throw new Error('invalid'); // MorphButton returns to idle
+    }
     for (const [i, r] of valid.entries()) {
       await logFood(date, meal, {
         name: r.name.trim() || `Item ${i + 1}`, calories: r.calories ?? 0, protein: r.protein ?? 0, carbs: r.carbs ?? 0, fat: r.fat ?? 0, fiber: r.fiber ?? 0,
@@ -131,7 +136,6 @@ function ItemsAdd({ date, meal, onDone }: { date: string; meal: string; onDone: 
       }, 'manual', fav);
     }
     toast(`Logged ${valid.length} item${valid.length > 1 ? 's' : ''} · ${Math.round(total)} kcal`, 'success');
-    onDone();
   };
   return (
     <div className="space-y-3">
@@ -223,9 +227,9 @@ function ItemsAdd({ date, meal, onDone }: { date: string; meal: string; onDone: 
         <span className="font-semibold flex items-center gap-2"><Star size={18} className="text-warn" /> Save items to My foods</span>
         <Toggle checked={fav} onChange={setFav} label="Save items to My foods" />
       </div>
-      <button className="btn-primary" onClick={save} disabled={!valid.length}>
+      <MorphButton onClick={save} afterDone={onDone} disabled={!valid.length} height={56} className="bg-[linear-gradient(135deg,#F1FFC4_0%,#D9FA79_45%,#B4E43A_100%)] text-[#11180A] text-[17px] shadow-[0_14px_32px_-10px_rgb(200_246_70/0.75)]">
         Save {valid.length || ''} item{valid.length === 1 ? '' : 's'} · <span className="num tabular">{Math.round(total)}</span> kcal
-      </button>
+      </MorphButton>
     </div>
   );
 }
@@ -241,10 +245,12 @@ function TotalAdd({ date, meal, onDone }: { date: string; meal: string; onDone: 
   const [servings, setServings] = useState<number | null>(1);
   const [fav, setFav] = useState(false);
   const save = async () => {
-    if (!cal && cal !== 0) return toast('Enter calories', 'error');
+    if (!cal && cal !== 0) {
+      toast('Enter calories', 'error');
+      throw new Error('invalid');
+    }
     await logFood(date, meal, { name: name || 'Quick add', calories: cal, protein: p ?? 0, carbs: c ?? 0, fat: f ?? 0, fiber: fb ?? 0, servings: servings ?? 1, servingDesc: serving || '1 serving' }, 'manual', fav);
     toast(`Logged ${name || 'food'} · ${Math.round(cal * (servings ?? 1))} kcal`, 'success');
-    onDone();
   };
   return (
     <div className="space-y-4">
@@ -279,7 +285,7 @@ function TotalAdd({ date, meal, onDone }: { date: string; meal: string; onDone: 
         <span className="font-semibold flex items-center gap-2"><Star size={18} className="text-warn" /> Save to My foods</span>
         <Toggle checked={fav} onChange={setFav} label="Save to My foods" />
       </div>
-      <button className="btn-primary" onClick={save}>Save Food</button>
+      <MorphButton onClick={save} afterDone={onDone} height={56} className="bg-[linear-gradient(135deg,#F1FFC4_0%,#D9FA79_45%,#B4E43A_100%)] text-[#11180A] text-[17px] shadow-[0_14px_32px_-10px_rgb(200_246_70/0.75)]">Save food</MorphButton>
     </div>
   );
 }
@@ -289,7 +295,8 @@ type SavedView = 'usual' | 'recent' | 'starred' | 'combos';
 /** One food with a one-tap + and a live serving counter for what you've added this time. */
 function FoodRow({ f, count, onAdd, onMinus, onStar }: { f: Food; count: number; onAdd: () => void; onMinus: () => void; onStar: () => void }) {
   return (
-    <div className={`card pl-4 pr-2 py-2 flex items-center gap-2 ${count ? '!border-accent' : ''}`}>
+    <div className={`card pl-3 pr-2 py-2 flex items-center gap-3 transition-colors ${count ? '!border-accent' : ''}`}>
+      <FoodIcon name={f.name} />
       <button className="flex-1 min-w-0 text-left py-1" onClick={onAdd}>
         <div className="font-bold truncate">{f.name}</div>
         <div className="text-[13px] text-muted truncate">
@@ -497,17 +504,18 @@ function AIAdd({ date, meal, onDone }: { date: string; meal: string; onDone: () 
               </div>
             </div>
           ))}
-          <button
-            className="btn-primary"
+          <MorphButton
+            height={56}
+            className="bg-[linear-gradient(135deg,#F1FFC4_0%,#D9FA79_45%,#B4E43A_100%)] text-[#11180A] text-[17px] shadow-[0_14px_32px_-10px_rgb(200_246_70/0.75)]"
             disabled={!items.length}
+            afterDone={onDone}
             onClick={async () => {
               for (const it of items) await logFood(date, meal, it, source);
               toast(`Logged ${items.length} item${items.length > 1 ? 's' : ''} · ${total} kcal`, 'success');
-              onDone();
             }}
           >
             Save {items.length} item{items.length === 1 ? '' : 's'} to {meal}
-          </button>
+          </MorphButton>
         </>
       )}
     </div>
