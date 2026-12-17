@@ -26,25 +26,25 @@ export function TabBar() {
       style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 10px)' }}
       aria-label="Main"
     >
-      <div className="mx-auto max-w-md rounded-[32px] border border-line bg-card/80 backdrop-blur-2xl shadow-float flex gap-1 p-1.5">
+      <div className="mx-auto max-w-md rounded-[30px] border border-line bg-card/80 backdrop-blur-2xl shadow-float flex gap-1 p-1.5">
         {TABS.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
             aria-label={label}
             className={({ isActive }) =>
-              `relative h-[54px] min-w-0 rounded-[26px] flex items-center justify-center overflow-hidden transition-[flex-grow,background-color,color,box-shadow] duration-[520ms] ease-[cubic-bezier(.3,1.2,.4,1)] ${
+              `relative h-[50px] min-w-0 rounded-[24px] flex items-center justify-center overflow-hidden transition-[flex-grow,background-color,color,box-shadow] duration-[520ms] ease-[cubic-bezier(.3,1.2,.4,1)] ${
                 isActive
-                  ? 'grow-[2.6] basis-0 bg-[linear-gradient(135deg,#E9FF9E,#C8F646_55%,#A9DA2E)] text-[#11180A] shadow-[0_8px_22px_-8px_rgb(200_246_70/0.75),inset_0_1px_0_rgb(255_255_255/0.6)]'
+                  ? 'grow-[2.2] basis-0 bg-[linear-gradient(135deg,#E9FF9E,#C8F646_55%,#A9DA2E)] text-[#11180A] shadow-[0_8px_22px_-8px_rgb(200_246_70/0.75),inset_0_1px_0_rgb(255_255_255/0.6)]'
                   : 'grow basis-0 text-muted active:bg-track'
               }`
             }
           >
             {({ isActive }) => (
               <span className="flex items-center gap-1.5 px-2">
-                <Icon key={isActive ? 'on' : 'off'} size={23} strokeWidth={isActive ? 2.4 : 1.9} className={`shrink-0 ${isActive ? 'tab-pop' : ''}`} />
+                <Icon key={isActive ? 'on' : 'off'} size={22} strokeWidth={isActive ? 2.4 : 1.9} className={`shrink-0 ${isActive ? 'tab-pop' : ''}`} />
                 <span
-                  className={`whitespace-nowrap text-[14px] font-extrabold transition-[max-width,opacity] duration-[520ms] ease-[cubic-bezier(.3,1.2,.4,1)] overflow-hidden ${isActive ? 'max-w-[80px] opacity-100' : 'max-w-0 opacity-0'}`}
+                  className={`whitespace-nowrap text-[13px] font-extrabold transition-[max-width,opacity] duration-[520ms] ease-[cubic-bezier(.3,1.2,.4,1)] overflow-hidden ${isActive ? 'max-w-[80px] opacity-100' : 'max-w-0 opacity-0'}`}
                 >
                   {label}
                 </span>
@@ -76,7 +76,7 @@ export function Fab({ onClick, label, icon }: { onClick: () => void; label: stri
 /** Page wrapper: safe areas + room for the tab bar. */
 export function Page({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <main className={`mx-auto max-w-md px-4 pt-safe stagger ${className}`} style={{ paddingBottom: 'calc(max(env(safe-area-inset-bottom), 10px) + 170px)' }}>
+    <main className={`mx-auto max-w-md px-4 pt-safe ${className}`} style={{ paddingBottom: 'calc(max(env(safe-area-inset-bottom), 10px) + 170px)' }}>
       {children}
     </main>
   );

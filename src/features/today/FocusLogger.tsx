@@ -10,7 +10,6 @@ import { addSet, applyToOpenWorkingSets, toggleSetComplete, toggleSupersetWithNe
 import { suggestNext } from '../../lib/progression';
 import { PlateSheet } from './PlateSheet';
 import { MorphButton } from '../../components/MorphButton';
-import { MuscleTile } from '../../components/MuscleIcon';
 import { HistoryChip } from './ExerciseHistory';
 import { SetOptionsSheet } from './SetOptionsSheet';
 import { fmtNum } from '../../lib/format';
@@ -239,8 +238,7 @@ export function FocusLogger({
         </div>
       ) : current && sel ? (
         <div key={current.id} className="card p-4 animate-fade-in">
-          <div className="flex items-start gap-3">
-            <MuscleTile muscle={ex?.primaryMuscle} />
+          <div className="flex items-start gap-2">
             <div className="flex-1 min-w-0">
               <h3 className="text-[22px] font-extrabold leading-tight">{ex?.name}</h3>
               <div className="flex items-center gap-2 mt-1 flex-wrap text-[13px]">

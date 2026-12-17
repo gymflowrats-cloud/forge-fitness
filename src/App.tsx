@@ -58,6 +58,15 @@ function Shell({ onboarded }: { onboarded: boolean }) {
   // Pull fresh Fitbit data on open and whenever the app comes back to the foreground.
   useEffect(() => {
     refreshRemindersOnOpen();
+    // Load every screen's code in the background so the first visit to a tab never flashes blank.
+    const t = setTimeout(() => {
+      [
+        () => import('./features/stats/Stats'), () => import('./features/coach/Coach'), () => import('./features/achievements/Achievements'),
+        () => import('./features/recap/WeeklyRecap'), () => import('./features/settings/RemindersSettings'), () => import('./features/settings/TemplateEditor'),
+        () => import('./features/settings/AISettings'), () => import('./features/settings/Backup'), () => import('./features/settings/HealthSettings'),
+      ].forEach((load) => load().catch(() => {}));
+    }, 800);
+    return () => clearTimeout(t);
   }, []);
   // Rest alerts: when the phone locks mid-rest, the push server notifies at the exact end time.
   const restAlertsOn = useRef(settings.restAlerts);
@@ -74,7 +83,15 @@ function Shell({ onboarded }: { onboarded: boolean }) {
   // Screen transitions: deeper pages slide in from the right, going back slides from the left, tabs fade up.
   const prevPath = useRef(loc.pathname);
   const depth = (p: string) => p.split('/').filter(Boolean).length;
-  const transition = depth(loc.pathname) > depth(prevPath.current) ? 'page-right' : depth(loc.pathname) < depth(prevPath.current) ? 'page-left' : 'page-up';
+  // Between main tabs: a short sideways glide in the direction of the tab you picked (no fade from blank).
+  const TAB_ORDER = ['/today', '/food', '/body', '/stats', '/coach'];
+  const tabIdx = (p: string) => TAB_ORDER.findIndex((t) => p.startsWith(t));
+  const fromTab = tabIdx(prevPath.current);
+  const toTab = tabIdx(loc.pathname);
+  const transition =
+    fromTab >= 0 && toTab >= 0 && depth(loc.pathname) === 1 && depth(prevPath.current) === 1
+      ? toTab > fromTab ? 'tab-next' : toTab < fromTab ? 'tab-prev' : ''
+      : depth(loc.pathname) > depth(prevPath.current) ? 'page-right' : depth(loc.pathname) < depth(prevPath.current) ? 'page-left' : 'page-up';
   useEffect(() => {
     prevPath.current = loc.pathname;
   }, [loc.pathname]);

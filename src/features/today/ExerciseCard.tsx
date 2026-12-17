@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { Stepper } from '../../components/Controls';
 import { celebrate } from '../../components/Celebrate';
 import { SetOptionsSheet } from './SetOptionsSheet';
-import { MuscleTile } from '../../components/MuscleIcon';
 import { HistoryChip } from './ExerciseHistory';
 import { toast } from '../../components/Feedback';
 import { BottomSheet, ConfirmSheet } from '../../components/Sheet';
@@ -128,8 +127,7 @@ export function ExerciseCard({
 
   return (
     <div className="card overflow-hidden">
-      <div className="px-4 pt-4 pb-2 flex items-start gap-3">
-        <MuscleTile muscle={exercise?.primaryMuscle} size={46} />
+      <div className="px-5 pt-4 pb-2 flex items-start gap-2">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-[18px] font-extrabold leading-tight">{exercise?.name ?? 'Exercise'}</h3>
