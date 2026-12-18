@@ -1,8 +1,9 @@
+import { withoutSync } from './syncLayer';
 import { db } from './db';
 import { SEED_EXERCISES } from './seedExercises';
 
 /** Idempotent first-run setup: seed library + empty weekday schedule. */
-export async function initDb() {
+async function initDbInner() {
   await db.transaction('rw', db.exercises, db.weekSchedule, async () => {
     const existing = new Set(await db.exercises.toCollection().primaryKeys());
     const missing = SEED_EXERCISES.filter((e) => !existing.has(e.id));
@@ -13,4 +14,9 @@ export async function initDb() {
       for (let d = 0; d < 7; d++) if (!have.has(d)) await db.weekSchedule.put({ weekday: d, templateId: null });
     }
   });
+}
+
+/** Local-only: never stamped or queued for cloud sync. */
+export function initDb() {
+  return withoutSync(() => initDbInner());
 }

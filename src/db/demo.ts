@@ -1,3 +1,4 @@
+import { withoutSync } from './syncLayer';
 // Sample-data generator (Settings → Developer). All demo rows use ids starting with "demo-" so they can be cleared.
 import { db } from './db';
 import { createStarterRoutine } from './routines';
@@ -25,7 +26,7 @@ const FOODS: { meal: string; items: [string, number, number, number, number][] }
   { meal: 'Snacks', items: [['Protein bar', 210, 20, 22, 7], ['Apple + almonds', 260, 7, 28, 15], ['Cottage cheese', 180, 24, 8, 5], ['Banana', 105, 1, 27, 0]] },
 ];
 
-export async function loadDemoData(weeks = 8) {
+async function loadDemoDataInner(weeks = 8) {
   seed = 42;
   if ((await db.templates.filter((t) => !t.archived).count()) === 0) await createStarterRoutine();
   const templates = await db.templates.filter((t) => !t.archived).toArray();
@@ -133,7 +134,7 @@ export async function loadDemoData(weeks = 8) {
   return { sessions: sessions.length, sets: sets.length, weights: weights.length, logs: logs.length };
 }
 
-export async function clearDemoData() {
+async function clearDemoDataInner() {
   const isDemo = (id: string) => id.startsWith('demo-');
   await db.transaction('rw', [db.workoutSessions, db.sessionExercises, db.sets, db.bodyWeights, db.measurements, db.foodLogs], async () => {
     for (const t of [db.workoutSessions, db.sessionExercises, db.sets, db.bodyWeights, db.measurements, db.foodLogs] as const) {
@@ -143,4 +144,14 @@ export async function clearDemoData() {
       await (t as any).bulkDelete(keys);
     }
   });
+}
+
+/** Local-only: never stamped or queued for cloud sync. */
+export function loadDemoData(weeks?: number) {
+  return withoutSync(() => loadDemoDataInner(weeks));
+}
+
+/** Local-only: never stamped or queued for cloud sync. */
+export function clearDemoData() {
+  return withoutSync(() => clearDemoDataInner());
 }

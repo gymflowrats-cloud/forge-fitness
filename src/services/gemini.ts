@@ -27,6 +27,8 @@ export interface GenerateOptions {
   schema?: Record<string, unknown>;
   temperature?: number;
   model?: string;
+  /** How long the model thinks first. 'minimal' is much faster and plenty for simple lookups like food estimates. */
+  thinking?: 'minimal' | 'low';
 }
 
 async function endpoint(path: string): Promise<{ url: string; headers: Record<string, string> }> {
@@ -97,7 +99,7 @@ export async function generate(opts: GenerateOptions): Promise<string> {
         ...(opts.json ? { responseMimeType: 'application/json' } : {}),
         ...(opts.schema ? { responseSchema: opts.schema } : {}),
         // Low thinking keeps answers fast; dropped automatically for models that don't support it.
-        ...(withThinking ? { thinkingConfig: { thinkingLevel: 'low' } } : {}),
+        ...(withThinking ? { thinkingConfig: { thinkingLevel: opts.thinking ?? 'low' } } : {}),
       },
     };
     if (opts.system) body.systemInstruction = { parts: [{ text: opts.system }] };
@@ -226,19 +228,48 @@ const FOOD_SCHEMA = {
 const FOOD_SYSTEM =
   'You are a nutrition estimator. Split the meal into separate food items with realistic portion sizes and estimate calories, macros and dietary fiber (grams) for the whole portion of each item, using USDA-style averages. If a portion is unspecified, assume a typical single serving. Be conservative and realistic. Return only JSON.';
 
+// Recent text estimates are remembered on this phone, so asking about the same food again is instant and offline.
+const FOOD_CACHE_KEY = 'forge.foodAiCache';
+const cacheKey = (t: string) => t.toLowerCase().trim().replace(/\s+/g, ' ');
+function readFoodCache(): Record<string, ParsedFood[]> {
+  try {
+    return JSON.parse(localStorage.getItem(FOOD_CACHE_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+/** Estimate calories and macros from a text description. Sends only that text to Gemini; nothing about you. */
 export async function parseFoodText(text: string): Promise<ParsedFood[]> {
+  const key = cacheKey(text);
+  const hit = readFoodCache()[key];
+  if (hit) return hit;
   const r = await generateJSON<{ items: ParsedFood[] }>({
     system: FOOD_SYSTEM,
     schema: FOOD_SCHEMA,
+    thinking: 'minimal',
     contents: [{ role: 'user', parts: [{ text: `Meal description: ${text}` }] }],
   });
-  return (r.items ?? []).map(cleanFood);
+  const items = (r.items ?? []).map(cleanFood);
+  if (items.length) {
+    try {
+      const cache = readFoodCache();
+      cache[key] = items;
+      const keys = Object.keys(cache);
+      for (const k of keys.slice(0, Math.max(0, keys.length - 300))) delete cache[k]; // keep the newest 300
+      localStorage.setItem(FOOD_CACHE_KEY, JSON.stringify(cache));
+    } catch {
+      /* storage full or private mode: skip caching */
+    }
+  }
+  return items;
 }
 
 export async function parseFoodPhoto(image: { data: string; mime: string }, hint?: string): Promise<ParsedFood[]> {
   const r = await generateJSON<{ items: ParsedFood[] }>({
     system: FOOD_SYSTEM + ' Identify each visible food in the photo and estimate the portion from visual cues (plate size, utensils).',
     schema: FOOD_SCHEMA,
+    thinking: 'minimal',
     contents: [{ role: 'user', parts: [{ inline_data: { mime_type: image.mime, data: image.data } }, { text: hint ? `Extra context: ${hint}` : 'Estimate this meal.' }] }],
   });
   return (r.items ?? []).map(cleanFood);

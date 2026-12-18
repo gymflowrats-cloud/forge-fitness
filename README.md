@@ -167,3 +167,10 @@ reminders** and turn them on. Default times: breakfast 8:30, lunch 13:00, snacks
 
 Open the site in Chrome → ⋮ menu → **Install app** (or **Add to Home screen**). Settings also shows an
 "Install Forge" button that opens Chrome's install dialog directly.
+
+## Cloud sync (optional, Supabase)
+
+Forge stays offline-first: everything is stored and works on the phone. If the build has `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_ANON_KEY`, Settings shows **Cloud sync**: sign in with email and password and your data backs up to
+Supabase and syncs across devices (last write wins per record; photos and secrets stay on the phone).
+Setup, SQL and details: [`supabase/README.md`](supabase/README.md).

@@ -10,6 +10,8 @@ export type SetType = 'warmup' | 'working' | 'drop' | 'failure';
 export type Meal = string;
 
 export interface Profile {
+  /** Last local change, ISO UTC (cloud sync; missing on very old rows until migrated). */
+  updatedAt?: string;
   id: 'me';
   name: string;
   sex: Sex;
@@ -33,6 +35,8 @@ export interface Profile {
 }
 
 export interface Exercise {
+  /** Last local change, ISO UTC (cloud sync; missing on very old rows until migrated). */
+  updatedAt?: string;
   id: string;
   name: string;
   type: ExerciseType;
@@ -56,6 +60,8 @@ export interface TemplateExercise {
 }
 
 export interface Template {
+  /** Last local change, ISO UTC (cloud sync; missing on very old rows until migrated). */
+  updatedAt?: string;
   id: string;
   name: string;
   color: string;
@@ -65,11 +71,15 @@ export interface Template {
 }
 
 export interface WeekSchedule {
+  /** Last local change, ISO UTC (cloud sync; missing on very old rows until migrated). */
+  updatedAt?: string;
   weekday: number;
   templateId: string | null;
 }
 
 export interface WorkoutSession {
+  /** Last local change, ISO UTC (cloud sync; missing on very old rows until migrated). */
+  updatedAt?: string;
   id: string;
   date: string;
   templateId: string | null;
@@ -82,6 +92,8 @@ export interface WorkoutSession {
 }
 
 export interface SessionExercise {
+  /** Last local change, ISO UTC (cloud sync; missing on very old rows until migrated). */
+  updatedAt?: string;
   id: string;
   sessionId: string;
   exerciseId: string;
@@ -96,6 +108,8 @@ export interface SessionExercise {
 }
 
 export interface WorkoutSet {
+  /** Last local change, ISO UTC (cloud sync; missing on very old rows until migrated). */
+  updatedAt?: string;
   id: string;
   sessionExerciseId: string;
   sessionId: string;
@@ -114,6 +128,8 @@ export interface WorkoutSet {
 }
 
 export interface Food {
+  /** Last local change, ISO UTC (cloud sync; missing on very old rows until migrated). */
+  updatedAt?: string;
   id: string;
   name: string;
   servingDesc: string;
@@ -128,6 +144,8 @@ export interface Food {
 }
 
 export interface FoodLog {
+  /** Last local change, ISO UTC (cloud sync; missing on very old rows until migrated). */
+  updatedAt?: string;
   id: string;
   date: string;
   meal: Meal;
@@ -144,17 +162,23 @@ export interface FoodLog {
 }
 
 export interface MealCombo {
+  /** Last local change, ISO UTC (cloud sync; missing on very old rows until migrated). */
+  updatedAt?: string;
   id: string;
   name: string;
   items: Omit<FoodLog, 'id' | 'date' | 'meal'>[];
 }
 
 export interface Water {
+  /** Last local change, ISO UTC (cloud sync; missing on very old rows until migrated). */
+  updatedAt?: string;
   date: string;
   oz: number;
 }
 
 export interface BodyWeight {
+  /** Last local change, ISO UTC (cloud sync; missing on very old rows until migrated). */
+  updatedAt?: string;
   id: string;
   date: string;
   weight: number; // lb
@@ -168,6 +192,7 @@ export const MEASUREMENT_LABELS: Record<MeasurementKey, string> = {
 };
 
 export type Measurement = {
+  updatedAt?: string;
   id: string;
   date: string;
   photoBlobId: string | null;
@@ -181,6 +206,8 @@ export interface Photo {
 }
 
 export interface CoachMessage {
+  /** Last local change, ISO UTC (cloud sync; missing on very old rows until migrated). */
+  updatedAt?: string;
   id: string;
   role: 'user' | 'model';
   content: string;
@@ -200,12 +227,16 @@ export interface CoachSuggestion {
 }
 
 export interface Setting {
+  /** Last local change, ISO UTC (cloud sync; missing on very old rows until migrated). */
+  updatedAt?: string;
   key: string;
   value: unknown;
 }
 
 /** One day of wearable data pulled from the Google Health API (Fitbit). */
 export interface WearableDay {
+  /** Last local change, ISO UTC (cloud sync; missing on very old rows until migrated). */
+  updatedAt?: string;
   date: string; // YYYY-MM-DD
   steps: number | null;
   caloriesOut: number | null; // total kcal burned

@@ -22,6 +22,8 @@ const Coach = lazy(() => import('./features/coach/Coach'));
 const Achievements = lazy(() => import('./features/achievements/Achievements'));
 const WeeklyRecap = lazy(() => import('./features/recap/WeeklyRecap'));
 const RemindersSettings = lazy(() => import('./features/settings/RemindersSettings'));
+const CloudSync = lazy(() => import('./features/settings/CloudSync'));
+import { syncConfigured } from './services/syncEnv';
 import { AchievementWatcher } from './features/achievements/AchievementWatcher';
 import SettingsHome from './features/settings/SettingsHome';
 import ProfileSettings from './features/settings/ProfileSettings';
@@ -57,6 +59,8 @@ function Shell({ onboarded }: { onboarded: boolean }) {
   }, [loc.pathname]);
   // Pull fresh Fitbit data on open and whenever the app comes back to the foreground.
   useEffect(() => {
+    // Cloud sync (only in builds with Supabase settings): restore session and auto-sync in the background.
+    if (syncConfigured) import('./services/syncClient').then((m) => m.startSync()).catch(() => {});
     refreshRemindersOnOpen();
     // Load every screen's code in the background so the first visit to a tab never flashes blank.
     const t = setTimeout(() => {
@@ -121,6 +125,7 @@ function Shell({ onboarded }: { onboarded: boolean }) {
         <Route path="/settings/developer" element={<Developer />} />
         <Route path="/settings/health" element={<HealthSettings />} />
         <Route path="/settings/reminders" element={<RemindersSettings />} />
+        <Route path="/settings/sync" element={<CloudSync />} />
         <Route path="/settings/reset" element={<ResetData />} />
         <Route path="*" element={<Navigate to="/today" replace />} />
       </Routes>

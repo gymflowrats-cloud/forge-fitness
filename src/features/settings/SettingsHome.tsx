@@ -1,4 +1,4 @@
-import { BellRing, ChevronRight, CalendarDays, Database, Dumbbell, HeartPulse, Library, Palette, Sparkles, User, Wrench, AlertTriangle } from 'lucide-react';
+import { BellRing, ChevronRight, Cloud, CalendarDays, Database, Dumbbell, HeartPulse, Library, Palette, Sparkles, User, Wrench, AlertTriangle } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Download, EllipsisVertical, Share, SquarePlus } from 'lucide-react';
 import { BottomSheet } from '../../components/Sheet';
@@ -8,13 +8,14 @@ import { Link } from 'react-router-dom';
 import { BackHeader, Page } from '../../components/Layout';
 import { useProfile, useSettings } from '../../hooks/useData';
 import { Avatar } from '../../components/Avatar';
+import { syncConfigured } from '../../services/syncEnv';
 import { GOAL_LABELS } from '../onboarding/Onboarding';
 import { effectiveMealTimes } from '../../db/settings';
 
 // iOS-style colourful tiles: one gradient per row so sections are easy to scan.
 const TILE: Record<string, string> = {
   profile: 'from-[#D9FA79] to-[#8FC41E] text-[#14200A]', routines: 'from-[#6FF0C0] to-[#1C9E70] text-white', exercises: 'from-[#7CC4FF] to-[#2D6FD6] text-white',
-  preferences: 'from-[#C9A2FF] to-[#7347D9] text-white', reminders: 'from-[#FFB36B] to-[#E5602B] text-white', health: 'from-[#FF8FB3] to-[#D43C6E] text-white',
+  preferences: 'from-[#C9A2FF] to-[#7347D9] text-white', reminders: 'from-[#FFB36B] to-[#E5602B] text-white', sync: 'from-[#9FD8FF] to-[#3B7BDB] text-white', health: 'from-[#FF8FB3] to-[#D43C6E] text-white',
   ai: 'from-[#F5E07A] to-[#C99A1E] text-[#2A1F05]', backup: 'from-[#8FE3FF] to-[#2793C4] text-white', developer: 'from-[#B9C2B8] to-[#5E675E] text-white', reset: 'from-[#FF8A7A] to-[#C93A2B] text-white',
 };
 
@@ -103,6 +104,7 @@ export default function SettingsHome() {
         </div>
         <div className="card divide-y divide-line overflow-hidden">
           <Row to="/settings/preferences" icon={<Palette size={20} />} title="Units, theme & logging" sub={`${p?.units === 'metric' ? 'kg / cm' : 'lb / in'} · ${s.theme} theme`} />
+          {syncConfigured && <Row to="/settings/sync" icon={<Cloud size={20} />} title="Cloud sync" sub="Back up and sync across devices" />}
           <Row to="/settings/reminders" icon={<BellRing size={20} />} title="Notifications" sub={[s.mealReminders && `Meals ${Object.values(effectiveMealTimes(s.meals, s.mealTimes)).join(', ')}`, s.restAlerts && 'Rest timer'].filter(Boolean).join(' · ') || 'Meal reminders, rest timer alerts'} />
           <Row to="/settings/health" icon={<HeartPulse size={20} />} title="Fitbit (Google Health)" sub={s.lastHealthSync ? `Last sync ${new Date(s.lastHealthSync).toLocaleString()}` : 'Steps, calories, heart rate, sleep'} />
           <Row to="/settings/ai" icon={<Sparkles size={20} />} title="AI coach (Gemini)" sub={s.geminiKey || s.proxyUrl ? `Connected · ${s.geminiModel}` : 'Not set up'} />

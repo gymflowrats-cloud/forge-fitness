@@ -29,6 +29,10 @@ jobs:
         env:
           # Project pages live at https://<user>.github.io/<repo>/
           BASE_PATH: /${{ github.event.repository.name }}/
+          # Optional cloud sync (repo Settings → Secrets and variables → Actions → Variables).
+          # The anon key is public by design (Row Level Security protects the data). Leave unset to build without sync.
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

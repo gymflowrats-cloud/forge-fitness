@@ -12,3 +12,7 @@ design-reference/
 
 # push signing key (private)
 push-worker/.vapid.json
+
+# local Supabase settings for dev builds
+.env.local
+.env.*.local
