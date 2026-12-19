@@ -19,9 +19,14 @@ function sb(): SupabaseClient {
 const iso = (t: string) => new Date(t).toISOString();
 
 function backendFor(userId: string): SyncBackend {
+  return supabaseBackend(sb(), userId);
+}
+
+/** forge_records adapter for any Supabase client (exported so the live test uses exactly this code). */
+export function supabaseBackend(c: SupabaseClient, userId: string): SyncBackend {
   return {
     async push(rows: RemoteRow[]) {
-      const { error } = await sb()
+      const { error } = await c
         .from('forge_records')
         .upsert(
           rows.map((r) => ({ user_id: userId, table_name: r.table_name, record_id: r.record_id, payload: r.payload ?? {}, updated_at: r.updated_at, deleted_at: r.deleted_at })),
@@ -30,7 +35,7 @@ function backendFor(userId: string): SyncBackend {
       if (error) throw new Error(error.message);
     },
     async pull(since, limit) {
-      let q = sb()
+      let q = c
         .from('forge_records')
         .select('table_name,record_id,payload,updated_at,deleted_at,server_updated_at')
         .eq('user_id', userId)
