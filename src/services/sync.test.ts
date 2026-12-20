@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../db/db';
 import { loadDemoData } from '../db/demo';
 import { logFood } from '../db/food';
-import { setSetting } from '../db/settings';
+import { defaultProfile, setSetting } from '../db/settings';
+import { initDb } from '../db/init';
 import { syncWritesSettled, tombstoneId } from '../db/syncLayer';
 import { exportJSON, importBackup, inspectBackup } from './backup';
 import { applyRemote, pendingCount, pushPending, pullChanges, syncOnce, type RemoteRow, type SyncBackend } from './sync';
@@ -158,5 +159,55 @@ describe('push and pull', () => {
     expect(await pullChanges(s.backend)).toBe(1);
     expect(await pullChanges(s.backend)).toBe(0); // nothing new
     expect((await db.water.get('2026-12-18'))?.oz).toBe(32);
+  });
+
+  it('REGRESSION: fresh device + sign-in to an account with data → cloud profile, schedule and settings are kept', async () => {
+    const s = fakeServer();
+    // The account already has real data from the user's phone (written days ago).
+    const old = '2026-12-10T08:00:00.000Z';
+    const realProfile = { ...defaultProfile(), name: 'Rakesh', goal: 'build', calorieTarget: 2650, proteinG: 180 };
+    await s.backend.push([
+      { table_name: 'profile', record_id: 'me', payload: { ...realProfile, updatedAt: old }, updated_at: old, deleted_at: null },
+      { table_name: 'weekSchedule', record_id: '1', payload: { weekday: 1, templateId: 'push-template' }, updated_at: old, deleted_at: null },
+      { table_name: 'settings', record_id: 'onboarded', payload: { key: 'onboarded', value: true }, updated_at: old, deleted_at: null },
+      { table_name: 'settings', record_id: 'mealTimes', payload: { key: 'mealTimes', value: { Lunch: '12:30' } }, updated_at: old, deleted_at: null },
+    ]);
+    const before = new Map([...s.rows].map(([k, v]) => [k, JSON.stringify(v.payload)]));
+
+    // Fresh browser: library seeding, onboarding saves the default "Athlete" profile, user logs one snack, then signs in.
+    await initDb();
+    await db.profile.put(defaultProfile());
+    await setSetting('onboarded', true);
+    await setSetting('mealTimes', { Lunch: '13:00' });
+    const snack = await logFood('2026-12-18', 'Snacks', { name: 'Logged before sign-in', calories: 120 });
+    expect((await db.profile.get('me'))!.name).toBe('Athlete');
+
+    await syncOnce(s.backend, 'user-1');
+
+    // Local now matches the account…
+    const p = (await db.profile.get('me'))!;
+    expect(p).toMatchObject({ name: 'Rakesh', goal: 'build', calorieTarget: 2650, proteinG: 180 });
+    expect((await db.weekSchedule.get(1))?.templateId).toBe('push-template');
+    expect((await db.settings.get('mealTimes'))?.value).toEqual({ Lunch: '12:30' });
+    // …the cloud copies were not touched…
+    for (const [k, payload] of before) expect(JSON.stringify(s.rows.get(k)!.payload)).toBe(payload);
+    // …untouched automatic rows (exercise library, empty weekdays) were not uploaded…
+    expect([...s.rows.keys()].some((k) => k.startsWith('exercises/'))).toBe(false);
+    expect([...s.rows.keys()].filter((k) => k.startsWith('weekSchedule/'))).toEqual(['weekSchedule/1']);
+    // …and data that only existed on this device was uploaded.
+    expect(s.rows.get(`foodLogs/${snack.id}`)?.payload).toMatchObject({ name: 'Logged before sign-in' });
+
+    // A later sync behaves normally: a new local edit wins again.
+    await setSetting('mealTimes', { Lunch: '14:00' });
+    await syncOnce(s.backend, 'user-1');
+    expect(s.rows.get('settings/mealTimes')?.payload).toMatchObject({ value: { Lunch: '14:00' } });
+  });
+
+  it('a weigh-in pulled for a day that already has a different local weigh-in replaces it (no crash)', async () => {
+    await db.bodyWeights.put({ id: 'local-w', date: '2026-12-18', weight: 182 });
+    await syncWritesSettled();
+    await applyRemote([{ table_name: 'bodyWeights', record_id: 'cloud-w', payload: { id: 'cloud-w', date: '2026-12-18', weight: 183.4 }, updated_at: new Date(Date.now() + 60000).toISOString(), deleted_at: null }]);
+    expect((await db.bodyWeights.where('date').equals('2026-12-18').toArray()).map((w) => w.id)).toEqual(['cloud-w']);
+    expect(await db.syncTombstones.get(tombstoneId('bodyWeights', 'local-w'))).toBeTruthy(); // its deletion will sync
   });
 });

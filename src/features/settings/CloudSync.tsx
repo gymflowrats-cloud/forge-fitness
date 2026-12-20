@@ -17,26 +17,11 @@ function ago(iso: string | null) {
   return new Date(iso).toLocaleString();
 }
 
-export default function CloudSync() {
-  const st = useSyncStatus();
-  const [mode, setMode] = useState<'in' | 'up'>('in');
+/** Email + password sign in / create account. Used on Settings → Cloud sync and on onboarding. */
+export function SignInForm({ onSignedIn, startMode = 'in' }: { onSignedIn?: () => void; startMode?: 'in' | 'up' }) {
+  const [mode, setMode] = useState<'in' | 'up'>(startMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [, tick] = useState(0);
-  useEffect(() => {
-    void startSync();
-    const t = setInterval(() => tick((n) => n + 1), 30_000); // keep "x min ago" fresh
-    return () => clearInterval(t);
-  }, []);
-
-  if (!syncConfigured) {
-    return (
-      <Page>
-        <BackHeader title="Cloud sync" />
-        <div className="card p-5 text-muted">Cloud sync isn't set up in this version of the app.</div>
-      </Page>
-    );
-  }
 
   async function submit() {
     if (!email.trim() || password.length < 6) {
@@ -52,10 +37,43 @@ export default function CloudSync() {
       }
       setPassword('');
       toast('Signed in. Syncing your data…', 'success');
+      onSignedIn?.();
     } catch (e) {
       toast((e as Error).message, 'error');
       throw e;
     }
+  }
+
+  return (
+    <div className="space-y-3">
+      <SegmentedControl size="sm" options={[{ value: 'in', label: 'Sign in' }, { value: 'up', label: 'Create account' }]} value={mode} onChange={setMode} />
+      <Field label="Email">
+        <input className="input" type="email" autoComplete="email" autoCapitalize="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+      </Field>
+      <Field label="Password">
+        <input className="input" type="password" autoComplete={mode === 'in' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" />
+      </Field>
+      <MorphButton height={56} className={LIME} onClick={submit}>{mode === 'in' ? 'Sign in' : 'Create account'}</MorphButton>
+    </div>
+  );
+}
+
+export default function CloudSync() {
+  const st = useSyncStatus();
+  const [, tick] = useState(0);
+  useEffect(() => {
+    void startSync();
+    const t = setInterval(() => tick((n) => n + 1), 30_000); // keep "x min ago" fresh
+    return () => clearInterval(t);
+  }, []);
+
+  if (!syncConfigured) {
+    return (
+      <Page>
+        <BackHeader title="Cloud sync" />
+        <div className="card p-5 text-muted">Cloud sync isn't set up in this version of the app.</div>
+      </Page>
+    );
   }
 
   const signedIn = !!st.userId;
@@ -106,15 +124,8 @@ export default function CloudSync() {
             </button>
           </>
         ) : (
-          <div className="card p-4 space-y-3">
-            <SegmentedControl size="sm" options={[{ value: 'in', label: 'Sign in' }, { value: 'up', label: 'Create account' }]} value={mode} onChange={setMode} />
-            <Field label="Email">
-              <input className="input" type="email" autoComplete="email" autoCapitalize="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
-            </Field>
-            <Field label="Password">
-              <input className="input" type="password" autoComplete={mode === 'in' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" />
-            </Field>
-            <MorphButton height={56} className={LIME} onClick={submit}>{mode === 'in' ? 'Sign in' : 'Create account'}</MorphButton>
+          <div className="card p-4">
+            <SignInForm />
           </div>
         )}
 

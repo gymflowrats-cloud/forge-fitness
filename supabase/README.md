@@ -12,11 +12,15 @@ Optional. Without these settings the app builds and works exactly as before, off
   the copy on the phone. Pulled rows are never re-queued.
 - **When**: on app start, when the phone comes back online, when the app returns to the foreground, and 5 seconds after
   any change. Failures retry with backoff (10 s → 15 min) and only show in Settings → Cloud sync.
-- **First sign-in** on a phone that already has data uploads all of it, then pulls. On an empty phone it just pulls.
+- **First sign-in on a device** downloads the account's data first, and the cloud copy wins for every record
+  that exists in both places, so a fresh phone's default profile or empty weekly schedule can never overwrite real
+  data. Then only records the cloud doesn't have yet (for example workouts logged before signing in) are uploaded.
+  Rows the app creates automatically (exercise library, empty weekday slots) are never uploaded unless you change them.
+  On a fresh device, onboarding offers **"Already use Forge? Sign in to restore"**, which skips creating a profile.
 
 ### Conflict rule: last write wins
 
-Each record carries `updated_at` (the time it was changed on the device). When two devices change the same record,
+After the first sign-in, each record carries `updated_at` (the time it was changed on the device). When two devices change the same record,
 the change with the later `updated_at` wins, on the server (SQL trigger) and on each phone. A deletion is a change
 too: a later edit beats an earlier deletion and vice versa. Phone clocks should be set automatically.
 

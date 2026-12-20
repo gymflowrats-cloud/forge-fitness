@@ -1,5 +1,9 @@
-import { Dumbbell } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { CloudDownload, Dumbbell, Loader2 } from 'lucide-react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { BottomSheet } from '../../components/Sheet';
+import { toast } from '../../components/Feedback';
+import { syncConfigured } from '../../services/syncEnv';
 import { useNavigate } from 'react-router-dom';
 import { Field, NumberInput, SegmentedControl } from '../../components/Controls';
 import { db } from '../../db/db';
@@ -18,6 +22,56 @@ export const ACTIVITY_LABELS: Record<Activity, { label: string; sub: string }> =
   active: { label: 'Active', sub: 'Train 6–7×/week' },
   very_active: { label: 'Very active', sub: 'Physical job + training' },
 };
+
+// Loaded only when someone taps "Sign in" (keeps the Supabase library out of the normal start-up path).
+const SignInForm = lazy(() => import('../settings/CloudSync').then((m) => ({ default: m.SignInForm })));
+
+/**
+ * "Already use Forge?" Sign in instead of onboarding: the account's profile and settings download first
+ * (the cloud copy wins on first sign-in), so this device never creates a default profile that could
+ * overwrite real data. A brand-new account simply continues with onboarding.
+ */
+function RestoreFromCloud() {
+  const nav = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const onboarded = useLiveQuery(() => db.settings.get('onboarded').then((r) => !!r?.value), []);
+  useEffect(() => {
+    if (restoring && onboarded) {
+      toast('Welcome back. Your data is restored.', 'success');
+      nav('/today', { replace: true });
+    }
+  }, [restoring, onboarded, nav]);
+
+  async function afterSignIn() {
+    setOpen(false);
+    setRestoring(true);
+    const { syncNow } = await import('../../services/syncClient');
+    await syncNow();
+    if (!(await db.settings.get('onboarded'))?.value) {
+      setRestoring(false);
+      toast('New account: set up your profile and it will sync from now on.', 'success');
+    }
+  }
+
+  return (
+    <>
+      <button
+        className="w-full min-h-[52px] rounded-btn border border-line bg-card font-semibold flex items-center justify-center gap-2"
+        onClick={() => setOpen(true)}
+        disabled={restoring}
+      >
+        {restoring ? <Loader2 size={18} className="animate-spin" /> : <CloudDownload size={18} />}
+        {restoring ? 'Restoring your data…' : 'Already use Forge? Sign in to restore'}
+      </button>
+      <BottomSheet open={open} onClose={() => setOpen(false)} title="Sign in">
+        <Suspense fallback={<div className="py-8 flex justify-center"><Loader2 className="animate-spin" /></div>}>
+          <SignInForm onSignedIn={afterSignIn} />
+        </Suspense>
+      </BottomSheet>
+    </>
+  );
+}
 
 export default function Onboarding() {
   const nav = useNavigate();
@@ -108,6 +162,7 @@ export default function Onboarding() {
       </div>
 
       <div className="flex-1 px-5 pt-6 pb-8 max-w-md w-full mx-auto space-y-5">
+        {step === 0 && syncConfigured && <RestoreFromCloud />}
         {step === 0 && (
           <>
             <div>

@@ -39,12 +39,23 @@ function toPayload(row: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
-/** Queue every syncable row on this device (first sign-in with existing data). */
-export async function enqueueAll(): Promise<number> {
+const rowKey = (table: string, recordId: string) => `${table}\u0001${recordId}`;
+
+/**
+ * Queue this device's real rows for upload. Rows without updatedAt were created automatically (exercise library,
+ * empty weekday slots) and never touched, so they are skipped: every device makes its own and they must never
+ * overwrite real data in the cloud. `skip` = records the cloud already has.
+ */
+export async function enqueueAll(skip: Set<string> = new Set()): Promise<number> {
   const now = new Date().toISOString();
   let n = 0;
   for (const t of SYNC_TABLES) {
-    const keys = (await db.table(t).toCollection().primaryKeys()).map(String).filter((id) => isSyncable(t, id));
+    const keyField = KEY_FIELD[t];
+    const rows = (await db.table(t).toArray()) as Record<string, unknown>[];
+    const keys = rows
+      .filter((row) => !!row.updatedAt)
+      .map((row) => String(row[keyField]))
+      .filter((id) => isSyncable(t, id) && !skip.has(rowKey(t, id)));
     if (!keys.length) continue;
     await db.syncOutbox.bulkAdd(keys.map((recordId) => ({ tableName: t, recordId, queuedAt: now })));
     n += keys.length;
@@ -79,10 +90,8 @@ export async function pushPending(backend: SyncBackend, batch = 200): Promise<nu
       }
       const row = (await db.table(table).get(toLocalKey(table, e.recordId))) as Record<string, unknown> | undefined;
       if (!row) continue; // deleted without a tombstone (e.g. sample data): nothing to send
-      rows.push({
-        table_name: table, record_id: e.recordId, payload: toPayload(row),
-        updated_at: (row.updatedAt as string | undefined) ?? new Date().toISOString(), deleted_at: null,
-      });
+      if (!row.updatedAt) continue; // untouched automatic row: never overwrite the cloud with it
+      rows.push({ table_name: table, record_id: e.recordId, payload: toPayload(row), updated_at: row.updatedAt as string, deleted_at: null });
     }
     if (rows.length) await backend.push(rows); // throws on failure → entries stay queued
     const pushedAt = new Date().toISOString();
@@ -98,13 +107,16 @@ export async function pushPending(backend: SyncBackend, batch = 200): Promise<nu
   return sent;
 }
 
-/** Apply server rows that are newer than what this device has. Never re-queues them. */
-export async function applyRemote(rows: RemoteRow[]): Promise<number> {
+/**
+ * Apply server rows that are newer than what this device has. Never re-queues them.
+ * preferRemote (first sign-in): the cloud copy wins whenever a record exists in both places.
+ */
+export async function applyRemote(rows: RemoteRow[], opts: { preferRemote?: boolean } = {}): Promise<number> {
   const relevant = rows.filter((r) => isSyncable(r.table_name, r.record_id));
   if (!relevant.length) return 0;
-  const tables = [...new Set(relevant.map((r) => r.table_name))].map((t) => db.table(t));
+  const tables = [...new Set([...relevant.map((r) => r.table_name), 'bodyWeights'])].map((t) => db.table(t));
   let applied = 0;
-  await db.transaction('rw', [...tables, db.syncTombstones], async () => {
+  await db.transaction('rw', [...tables, db.syncTombstones, db.syncOutbox], async () => {
     suppressTransaction(Dexie.currentTransaction!.idbtrans);
     for (const r of relevant) {
       const table = r.table_name as SyncTable;
@@ -113,11 +125,25 @@ export async function applyRemote(rows: RemoteRow[]): Promise<number> {
       const local = (await db.table(table).get(key)) as { updatedAt?: string } | undefined;
       const tomb = await db.syncTombstones.get(tombstoneId(table, r.record_id));
       const localAt = [local?.updatedAt ?? '', tomb?.deletedAt ?? ''].sort().pop()!;
-      if (remoteAt <= localAt) continue; // local copy is as new or newer: keep it (last write wins)
+      if (!opts.preferRemote && remoteAt <= localAt) continue; // local copy is as new or newer: keep it (last write wins)
       if (r.deleted_at) {
         if (local) await db.table(table).delete(key);
         await db.syncTombstones.put({ id: tombstoneId(table, r.record_id), tableName: table, recordId: r.record_id, deletedAt: remoteAt, pushedAt: remoteAt });
       } else {
+        if (table === 'bodyWeights') {
+          // One weigh-in per day (unique date index): a different local row for the same day gives way to the
+          // cloud one, and its deletion is queued so other devices drop it too.
+          const date = (r.payload as { date?: string } | null)?.date;
+          const clash = date ? await db.bodyWeights.where('date').equals(date).first() : undefined;
+          if (clash && clash.id !== key) {
+            const now = new Date().toISOString();
+            await db.bodyWeights.delete(clash.id);
+            if (isSyncable('bodyWeights', clash.id)) {
+              await db.syncTombstones.put({ id: tombstoneId('bodyWeights', clash.id), tableName: 'bodyWeights', recordId: clash.id, deletedAt: now, pushedAt: null });
+              await db.syncOutbox.add({ tableName: 'bodyWeights', recordId: clash.id, queuedAt: now });
+            }
+          }
+        }
         await db.table(table).put({ ...(r.payload ?? {}), [KEY_FIELD[table]]: key, updatedAt: remoteAt });
         if (tomb) await db.syncTombstones.delete(tomb.id);
       }
@@ -128,13 +154,18 @@ export async function applyRemote(rows: RemoteRow[]): Promise<number> {
 }
 
 /** Fetch everything changed on the server since the last pull. */
-export async function pullChanges(backend: SyncBackend, limit = 1000): Promise<number> {
+export async function pullChanges(
+  backend: SyncBackend,
+  limit = 1000,
+  opts: { preferRemote?: boolean; onRows?: (rows: RemoteRow[]) => void } = {},
+): Promise<number> {
   let since = (await getMeta<string>('lastPulledAt')) ?? null;
   let applied = 0;
   for (;;) {
     const rows = await backend.pull(since, limit);
     if (!rows.length) break;
-    applied += await applyRemote(rows);
+    opts.onRows?.(rows);
+    applied += await applyRemote(rows, { preferRemote: opts.preferRemote });
     const last = rows[rows.length - 1]!;
     since = last.server_updated_at ?? last.updated_at;
     await setMeta('lastPulledAt', since);
@@ -143,15 +174,26 @@ export async function pullChanges(backend: SyncBackend, limit = 1000): Promise<n
   return applied;
 }
 
-/** One full sync for `userId`. On the first sync for this account on this device, existing local data is uploaded too. */
+/**
+ * One full sync for `userId`.
+ * First sync for this account on this device: download everything first and let the cloud copy win for any record
+ * that exists in both places (so a fresh phone's default profile or empty schedule can never overwrite real data),
+ * then upload only records the cloud doesn't have (e.g. workouts logged before signing in). Untouched automatic rows
+ * are never uploaded. The account is remembered only after this succeeds, so an interrupted first sync starts over.
+ */
 export async function syncOnce(backend: SyncBackend, userId: string): Promise<{ pushed: number; pulled: number }> {
+  let pulled = 0;
   if ((await getMeta<string>('userId')) !== userId) {
-    await setMeta('userId', userId);
+    await syncWritesSettled();
     await setMeta('lastPulledAt', null);
-    await enqueueAll();
+    const inCloud = new Set<string>();
+    pulled += await pullChanges(backend, 1000, { preferRemote: true, onRows: (rows) => rows.forEach((r) => inCloud.add(rowKey(r.table_name, r.record_id))) });
+    await db.syncOutbox.clear(); // anything queued before sign-in is rebuilt from what's really local-only
+    await enqueueAll(inCloud);
+    await setMeta('userId', userId);
   }
   const pushed = await pushPending(backend);
-  const pulled = await pullChanges(backend);
+  pulled += await pullChanges(backend);
   await setMeta('lastSyncedAt', new Date().toISOString());
   return { pushed, pulled };
 }
