@@ -108,13 +108,29 @@ export async function pushPending(backend: SyncBackend, batch = 200): Promise<nu
 }
 
 /**
+ * A workout for `date` arrived from another device: drop this device's automatic one if nobody touched it.
+ * Nothing in it was ever uploaded, so no tombstone is needed. Must run inside applyRemote's transaction.
+ */
+async function dropUntouchedSessions(date: string, keepId: string) {
+  for (const s of await db.workoutSessions.where('date').equals(date).toArray()) {
+    if (s.id === keepId || s.updatedAt || !isSyncable('workoutSessions', s.id)) continue;
+    const ses = await db.sessionExercises.where('sessionId').equals(s.id).toArray();
+    const sets = await db.sets.where('sessionId').equals(s.id).toArray();
+    if ([...ses, ...sets].some((r) => r.updatedAt)) continue; // touched a moment ago: it's the user's
+    await db.sets.bulkDelete(sets.map((r) => r.id));
+    await db.sessionExercises.bulkDelete(ses.map((r) => r.id));
+    await db.workoutSessions.delete(s.id);
+  }
+}
+
+/**
  * Apply server rows that are newer than what this device has. Never re-queues them.
  * preferRemote (first sign-in): the cloud copy wins whenever a record exists in both places.
  */
 export async function applyRemote(rows: RemoteRow[], opts: { preferRemote?: boolean } = {}): Promise<number> {
   const relevant = rows.filter((r) => isSyncable(r.table_name, r.record_id));
   if (!relevant.length) return 0;
-  const tables = [...new Set([...relevant.map((r) => r.table_name), 'bodyWeights'])].map((t) => db.table(t));
+  const tables = [...new Set([...relevant.map((r) => r.table_name), 'bodyWeights', 'workoutSessions', 'sessionExercises', 'sets'])].map((t) => db.table(t));
   let applied = 0;
   await db.transaction('rw', [...tables, db.syncTombstones, db.syncOutbox], async () => {
     suppressTransaction(Dexie.currentTransaction!.idbtrans);
@@ -146,6 +162,8 @@ export async function applyRemote(rows: RemoteRow[], opts: { preferRemote?: bool
         }
         await db.table(table).put({ ...(r.payload ?? {}), [KEY_FIELD[table]]: key, updatedAt: remoteAt });
         if (tomb) await db.syncTombstones.delete(tomb.id);
+        const day = (r.payload as { date?: string } | null)?.date;
+        if (table === 'workoutSessions' && day) await dropUntouchedSessions(day, r.record_id);
       }
       applied++;
     }

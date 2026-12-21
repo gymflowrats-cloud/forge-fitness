@@ -18,6 +18,9 @@ Optional. Without these settings the app builds and works exactly as before, off
   Rows the app creates automatically (exercise library, empty weekday slots) are never uploaded unless you change them.
   On a fresh device, onboarding offers **"Already use Forge? Sign in to restore"**, which skips creating a profile.
 
+- **Today's automatic workout** (made from the weekly schedule) stays on the device until you change something in it;
+  then the whole workout uploads. If another device's workout for that day arrives first, the untouched one is dropped.
+
 ### Conflict rule: last write wins
 
 After the first sign-in, each record carries `updated_at` (the time it was changed on the device). When two devices change the same record,

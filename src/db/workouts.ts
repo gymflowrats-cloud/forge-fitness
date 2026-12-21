@@ -1,4 +1,6 @@
+import Dexie from 'dexie';
 import { db } from './db';
+import { suppressTransaction } from './syncLayer';
 import { uid } from '../lib/id';
 import { detectPR, e1rm, totalVolume } from '../lib/calc';
 import { weekdayOf } from '../lib/dates';
@@ -7,9 +9,14 @@ import type { SessionExercise, SetType, TemplateExercise, WorkoutSession, Workou
 
 const TABLES = [db.workoutSessions, db.sessionExercises, db.sets, db.templates, db.exercises, db.weekSchedule];
 
+/**
+ * The workout to show for a day. If two devices each made one, a workout someone actually started beats an empty
+ * one; the id breaks ties so every device picks the same.
+ */
 export async function getSessionForDate(date: string): Promise<WorkoutSession | undefined> {
   const list = await db.workoutSessions.where('date').equals(date).toArray();
-  return list.sort((a, b) => (a.status === 'in_progress' ? -1 : 1) - (b.status === 'in_progress' ? -1 : 1))[0];
+  const rank = (s: WorkoutSession) => (s.status === 'done' ? 1 : s.startedAt ? 0 : 2);
+  return list.sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))[0];
 }
 
 /** Completed sets of the most recent earlier session that included this exercise. */
@@ -66,8 +73,13 @@ async function addSessionExercise(session: WorkoutSession, te: TemplateExercise,
   await db.sets.bulkAdd(sets);
 }
 
-export async function createSession(date: string, templateId: string | null): Promise<string> {
+/**
+ * auto = made by the app, not the user: its rows carry no updatedAt and stay on this device until the first real
+ * change, when ForgeDB.claimSessions() stamps and queues the whole workout.
+ */
+export async function createSession(date: string, templateId: string | null, auto = false): Promise<string> {
   return db.transaction('rw', TABLES, async () => {
+    if (auto) suppressTransaction(Dexie.currentTransaction!.idbtrans);
     const t = templateId ? await db.templates.get(templateId) : undefined;
     const session: WorkoutSession = {
       id: uid(), date, templateId: t?.id ?? null, templateNameSnapshot: t?.name ?? 'Workout',
@@ -91,7 +103,7 @@ export function ensureScheduledSession(date: string): Promise<string | null> {
     if (!sched?.templateId) return null;
     const t = await db.templates.get(sched.templateId);
     if (!t || t.archived) return null;
-    return createSession(date, t.id);
+    return createSession(date, t.id, true);
   })().finally(() => setTimeout(() => inflight.delete(date), 500));
   inflight.set(date, p);
   return p;

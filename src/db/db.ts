@@ -81,7 +81,34 @@ export class ForgeDB extends Dexie {
       if (tombs.length) await this.syncTombstones.bulkPut(tombs);
       await this.syncOutbox.bulkAdd(outbox);
     });
+    await this.claimSessions(changes);
     for (const fn of changeListeners) fn();
+  }
+
+  /**
+   * An automatic workout has no updatedAt and never uploads. Once any part of it changes it is the user's, so save
+   * its remaining unstamped rows normally: that stamps and queues them, and the cloud gets the complete workout.
+   */
+  private async claimSessions(changes: CommittedChange[]) {
+    const ids = new Set<string>();
+    for (const c of changes) {
+      if (c.kind !== 'upsert') continue;
+      if (c.tableName === 'workoutSessions') ids.add(c.recordId);
+      else if (c.tableName === 'sets' || c.tableName === 'sessionExercises') {
+        const row = await (this.table(c.tableName) as Table<{ sessionId: string }, string>).get(c.recordId);
+        if (row) ids.add(row.sessionId);
+      }
+    }
+    for (const id of ids) {
+      await this.transaction('rw', this.workoutSessions, this.sessionExercises, this.sets, async () => {
+        const session = await this.workoutSessions.get(id);
+        if (session && !session.updatedAt) await this.workoutSessions.put(session);
+        const ses = await this.sessionExercises.where('sessionId').equals(id).filter((r) => !r.updatedAt).toArray();
+        if (ses.length) await this.sessionExercises.bulkPut(ses);
+        const sets = await this.sets.where('sessionId').equals(id).filter((r) => !r.updatedAt).toArray();
+        if (sets.length) await this.sets.bulkPut(sets);
+      });
+    }
   }
 }
 

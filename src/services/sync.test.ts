@@ -5,6 +5,8 @@ import { loadDemoData } from '../db/demo';
 import { logFood } from '../db/food';
 import { defaultProfile, setSetting } from '../db/settings';
 import { initDb } from '../db/init';
+import { createStarterRoutine } from '../db/routines';
+import { createSession, ensureScheduledSession, getSessionForDate, toggleSetComplete } from '../db/workouts';
 import { syncWritesSettled, tombstoneId } from '../db/syncLayer';
 import { exportJSON, importBackup, inspectBackup } from './backup';
 import { applyRemote, pendingCount, pushPending, pullChanges, syncOnce, type RemoteRow, type SyncBackend } from './sync';
@@ -209,5 +211,67 @@ describe('push and pull', () => {
     await applyRemote([{ table_name: 'bodyWeights', record_id: 'cloud-w', payload: { id: 'cloud-w', date: '2026-12-18', weight: 183.4 }, updated_at: new Date(Date.now() + 60000).toISOString(), deleted_at: null }]);
     expect((await db.bodyWeights.where('date').equals('2026-12-18').toArray()).map((w) => w.id)).toEqual(['cloud-w']);
     expect(await db.syncTombstones.get(tombstoneId('bodyWeights', 'local-w'))).toBeTruthy(); // its deletion will sync
+  });
+});
+
+describe("automatic 'today' workouts", () => {
+  // A new Monday per test: ensureScheduledSession remembers a date for 500 ms.
+  let MONDAY = '2026-12-14';
+  beforeEach(() => {
+    MONDAY = new Date(Date.parse(MONDAY) + 7 * 86400000).toISOString().slice(0, 10);
+  });
+  const remoteSession = (id: string, startedAt: string | null): RemoteRow => ({
+    table_name: 'workoutSessions', record_id: id, deleted_at: null, updated_at: '2026-12-21T09:00:00.000Z',
+    payload: { id, date: MONDAY, templateId: null, templateNameSnapshot: 'Push', startedAt, endedAt: null, status: 'in_progress', rating: null, note: '' },
+  });
+  async function autoWorkout() {
+    await initDb();
+    await createStarterRoutine();
+    const id = (await ensureScheduledSession(MONDAY))!;
+    await syncWritesSettled();
+    expect(await db.sets.where('sessionId').equals(id).count()).toBeGreaterThan(1); // really created in this test
+    return id;
+  }
+  const uploaded = (s: ReturnType<typeof fakeServer>, t: string) => [...s.rows.keys()].filter((k) => k.startsWith(`${t}/`)).length;
+
+  it('stays on the device until touched, then uploads complete', async () => {
+    const s = fakeServer();
+    const id = await autoWorkout();
+    await syncOnce(s.backend, 'user-1');
+    expect(uploaded(s, 'workoutSessions') + uploaded(s, 'sessionExercises') + uploaded(s, 'sets')).toBe(0);
+
+    const sets = await db.sets.where('sessionId').equals(id).toArray();
+    expect(sets.length).toBeGreaterThan(1);
+    await toggleSetComplete(sets[0]!.id, true);
+    await syncOnce(s.backend, 'user-1');
+    expect(uploaded(s, 'workoutSessions')).toBe(1);
+    expect(uploaded(s, 'sets')).toBe(sets.length);
+    expect(uploaded(s, 'sessionExercises')).toBe(await db.sessionExercises.where('sessionId').equals(id).count());
+  });
+
+  it("gives way to another device's workout for the same day, leaving nothing behind", async () => {
+    const id = await autoWorkout();
+    await applyRemote([remoteSession('from-phone', '2026-12-21T09:00:00.000Z')]);
+    await syncWritesSettled();
+    expect((await db.workoutSessions.where('date').equals(MONDAY).toArray()).map((x) => x.id)).toEqual(['from-phone']);
+    expect(await db.sets.where('sessionId').equals(id).count()).toBe(0);
+    expect(await db.sessionExercises.where('sessionId').equals(id).count()).toBe(0);
+    expect(await db.syncTombstones.get(tombstoneId('workoutSessions', id))).toBeUndefined();
+  });
+
+  it('never drops a workout the user touched', async () => {
+    const id = await autoWorkout();
+    await toggleSetComplete((await db.sets.where('sessionId').equals(id).first())!.id, true);
+    await syncWritesSettled();
+    await applyRemote([remoteSession('0-empty', null)]);
+    expect(await db.workoutSessions.get(id)).toBeTruthy();
+    expect((await getSessionForDate(MONDAY))!.id).toBe(id); // the started one wins over the empty duplicate
+  });
+
+  it('a workout the user creates still syncs right away', async () => {
+    const s = fakeServer();
+    const id = await createSession(MONDAY, null);
+    await syncOnce(s.backend, 'user-1');
+    expect(s.rows.has(`workoutSessions/${id}`)).toBe(true);
   });
 });
