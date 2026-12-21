@@ -172,17 +172,38 @@ export async function testConnection(): Promise<string> {
   return text.trim();
 }
 
+/** Decode a picked photo. Some phone formats fail in createImageBitmap but load fine as an <img>. */
+async function decodeImage(file: Blob): Promise<{ source: CanvasImageSource; width: number; height: number }> {
+  try {
+    const bmp = await createImageBitmap(file);
+    return { source: bmp, width: bmp.width, height: bmp.height };
+  } catch {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      await new Promise<void>((res, rej) => {
+        img.onload = () => res();
+        img.onerror = () => rej(new Error('Unreadable image'));
+        img.src = url;
+      });
+      return { source: img, width: img.naturalWidth, height: img.naturalHeight };
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+}
+
 /** Resize an image client-side to keep uploads small (returns base64 JPEG without prefix). */
 export async function imageToBase64(file: Blob, maxDim = 1024, quality = 0.8): Promise<{ data: string; mime: string; blob: Blob }> {
-  const bmp = await createImageBitmap(file);
+  const bmp = await decodeImage(file);
   const scale = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
   const w = Math.round(bmp.width * scale);
   const h = Math.round(bmp.height * scale);
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
-  canvas.getContext('2d')!.drawImage(bmp, 0, 0, w, h);
-  const blob: Blob = await new Promise((res) => canvas.toBlob((b) => res(b!), 'image/jpeg', quality));
+  canvas.getContext('2d')!.drawImage(bmp.source, 0, 0, w, h);
+  const blob: Blob = await new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('Encoding failed'))), 'image/jpeg', quality));
   const data = await new Promise<string>((res) => {
     const r = new FileReader();
     r.onload = () => res(String(r.result).split(',')[1] ?? '');

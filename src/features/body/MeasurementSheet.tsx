@@ -5,6 +5,7 @@ import { NumberInput } from '../../components/Controls';
 import { DateChips } from '../../components/DateChips';
 import { toast } from '../../components/Feedback';
 import { FullSheet } from '../../components/Sheet';
+import { saveCheckIn } from '../../db/checkins';
 import { db } from '../../db/db';
 import { MEASUREMENT_KEYS, MEASUREMENT_LABELS, type Measurement, type MeasurementKey } from '../../db/types';
 import { todayKey } from '../../lib/dates';
@@ -38,10 +39,16 @@ export function MeasurementSheet({ open, onClose, units, existing }: { open: boo
   const [weight, setWeight] = useState<number | null>(null);
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // Bumped whenever the current pick stops being wanted, so a slow photo can't land in another check-in.
+  const pick = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
   const existingPhoto = usePhotoUrl(m.photoBlobId);
 
   useEffect(() => {
+    pick.current++;
+    setPreparing(false);
     if (open) {
       setM(existing ?? empty(todayKey()));
       setPhoto(null);
@@ -49,6 +56,23 @@ export function MeasurementSheet({ open, onClose, units, existing }: { open: boo
       setWeight(null);
     }
   }, [open, existing]);
+
+  useEffect(() => () => { if (photoPreview) URL.revokeObjectURL(photoPreview); }, [photoPreview]);
+
+  async function choosePhoto(f: File) {
+    const mine = ++pick.current;
+    setPreparing(true);
+    try {
+      const { blob } = await imageToBase64(f, 1280, 0.75);
+      if (mine !== pick.current) return;
+      setPhoto(blob);
+      setPhotoPreview(URL.createObjectURL(blob));
+    } catch {
+      if (mine === pick.current) toast("Couldn't read that photo. Try another one.", 'error');
+    } finally {
+      if (mine === pick.current) setPreparing(false);
+    }
+  }
 
   const prev = useLiveQuery(
     () => db.measurements.where('date').below(m.date).reverse().sortBy('date'),
@@ -60,23 +84,25 @@ export function MeasurementSheet({ open, onClose, units, existing }: { open: boo
   const unitOf = (k: MeasurementKey) => (k === 'bodyFat' ? '%' : lUnit(units));
 
   async function save() {
-    let photoBlobId = m.photoBlobId;
-    if (photo) {
-      photoBlobId = uid();
-      await db.photos.add({ id: photoBlobId, blob: photo, createdAt: new Date().toISOString() });
-      if (m.photoBlobId) await db.photos.delete(m.photoBlobId);
+    if (preparing || saving) return;
+    setSaving(true);
+    try {
+      await saveCheckIn(m, photo, existing?.photoBlobId ?? null);
+      if (weight) {
+        const ex = await db.bodyWeights.where('date').equals(m.date).first();
+        await db.bodyWeights.put({ id: ex?.id ?? uid(), date: m.date, weight: units === 'metric' ? weight * 2.2046226218 : weight });
+      }
+      toast('Check-in saved', 'success');
+      onClose();
+    } catch {
+      toast("Couldn't save the check-in. Your phone may be low on storage.", 'error');
+    } finally {
+      setSaving(false);
     }
-    await db.measurements.put({ ...m, photoBlobId });
-    if (weight) {
-      const ex = await db.bodyWeights.where('date').equals(m.date).first();
-      await db.bodyWeights.put({ id: ex?.id ?? uid(), date: m.date, weight: units === 'metric' ? weight * 2.2046226218 : weight });
-    }
-    toast('Check-in saved', 'success');
-    onClose();
   }
 
   return (
-    <FullSheet open={open} onClose={onClose} title={existing ? 'Edit check-in' : 'Weekly check-in'} footer={<button className="btn-primary" onClick={save}>Save check-in</button>}>
+    <FullSheet open={open} onClose={onClose} title={existing ? 'Edit check-in' : 'Weekly check-in'} footer={<button className="btn-primary" onClick={save} disabled={preparing || saving}>{preparing ? 'Preparing photo…' : 'Save check-in'}</button>}>
       <div className="space-y-5">
         <div>
           <div className="section-label mb-2">Date</div>
@@ -124,26 +150,25 @@ export function MeasurementSheet({ open, onClose, units, existing }: { open: boo
             ref={fileRef}
             type="file"
             accept="image/*"
-            capture="user"
             className="hidden"
-            onChange={async (e) => {
+            onChange={(e) => {
               const f = e.target.files?.[0];
               e.target.value = '';
-              if (!f) return;
-              const { blob } = await imageToBase64(f, 1280, 0.75);
-              setPhoto(blob);
-              setPhotoPreview(URL.createObjectURL(blob));
+              if (f) choosePhoto(f);
             }}
           />
           {photoPreview || existingPhoto ? (
             <div className="relative">
-              <img src={photoPreview ?? existingPhoto!} alt="Progress" className="w-full max-h-80 object-cover rounded-card" />
+              <img src={photoPreview ?? existingPhoto!} alt="Progress" className="w-full max-h-[65vh] object-contain rounded-card bg-track/70" />
               <button aria-label="Remove photo" className="absolute top-3 right-3 h-11 w-11 rounded-full bg-black/50 text-white flex items-center justify-center" onClick={() => { setPhoto(null); setPhotoPreview(null); setM({ ...m, photoBlobId: null }); }}>
                 <Trash2 size={18} />
               </button>
             </div>
           ) : (
-            <button className="btn-secondary w-full !rounded-btn min-h-[52px]" onClick={() => fileRef.current?.click()}><Camera size={20} /> Add photo</button>
+            <button className="btn-secondary w-full !rounded-btn min-h-[52px]" disabled={preparing} onClick={() => fileRef.current?.click()}><Camera size={20} /> {preparing ? 'Preparing photo…' : 'Add photo'}</button>
+          )}
+          {m.photoBlobId && !existingPhoto && !photoPreview && (
+            <p className="text-[13px] text-muted mt-2">Photos aren't synced. If this check-in came from another device, its photo is still there.</p>
           )}
         </div>
         <label className="block">
