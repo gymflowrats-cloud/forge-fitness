@@ -6,6 +6,7 @@ import { prettyDate } from '../../lib/dates';
 import { fmtInt, fmtNum, fmtSigned } from '../../lib/format';
 import { addDays, average, mondayOf, weeksBetween } from '../../lib/stats';
 import { toDispW, wUnit, type Units } from '../../lib/units';
+import { EnergyCard } from './EnergyCard';
 import { ChartCard, InsightCard, StatTile, TipBox, axisProps, useChartColors } from './chartTheme';
 import type { StatsData } from './useStatsData';
 
@@ -21,7 +22,7 @@ export function NutritionStats({ d, units, profile }: { d: StatsData; units: Uni
     byDay.set(l.date, t);
   }
   const days = [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, t]) => ({ date, ...t }));
-  if (!days.length) return <div className="card p-8 text-center text-muted">Log food on the Food tab to see nutrition stats.</div>;
+  if (!days.length) return <div className="space-y-4"><div className="card p-8 text-center text-muted">Log food on the Food tab to see nutrition stats.</div><EnergyCard /></div>;
 
   const status = (cal: number) => (Math.abs(cal - goal) <= goal * 0.05 ? 'within' : cal > goal ? 'over' : 'under');
   const colorFor = (s: string) => (s === 'within' ? c.good : s === 'over' ? c.bad : c.other);
@@ -69,6 +70,8 @@ export function NutritionStats({ d, units, profile }: { d: StatsData; units: Uni
         <StatTile label="Avg protein" value={`${Math.round(avgP)}g`} sub={`goal ${pGoal}g`} tone={avgP >= pGoal * 0.95 ? 'good' : undefined} />
         <StatTile label="Protein hit" value={`${pHit}/${days.length}`} sub="days" />
       </div>
+
+      <EnergyCard />
 
       <ChartCard title="Daily calories" sub={`Dashed line = ${fmtInt(goal)} kcal goal`} legend={[{ label: 'Within ±5%', color: c.good }, { label: 'Over', color: c.bad }, { label: 'Under', color: colorFor('under') }]}>
         <ResponsiveContainer width="100%" height={190}>
