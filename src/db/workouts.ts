@@ -362,3 +362,31 @@ export async function toggleSupersetWithNext(seId: string): Promise<string | nul
     return 'Superset linked. Sets now alternate.';
   });
 }
+
+/**
+ * Start today's workout as a copy of an earlier one: same exercises, sets, weights and reps, nothing ticked.
+ * Replaces today's workout only while it has no completed sets; otherwise returns null and changes nothing.
+ */
+export async function repeatSession(sourceId: string, date = todayKey()): Promise<string | null> {
+  return db.transaction('rw', TABLES, async () => {
+    const src = await db.workoutSessions.get(sourceId);
+    if (!src) return null;
+    const existing = await db.workoutSessions.where('date').equals(date).toArray();
+    for (const s of existing) if (s.status === 'done' || (await sessionHasCompletedSets(s.id))) return null;
+    for (const s of existing) await deleteSession(s.id);
+    const session: WorkoutSession = {
+      id: uid(), date, templateId: src.templateId, templateNameSnapshot: src.templateNameSnapshot, startedAt: null, endedAt: null, status: 'in_progress', rating: null, note: '',
+    };
+    await db.workoutSessions.add(session);
+    const srcSets = (await db.sets.where('sessionId').equals(sourceId).sortBy('order')).filter((s) => s.completed);
+    let order = 0;
+    for (const { updatedAt: _u, ...se } of await db.sessionExercises.where('sessionId').equals(sourceId).sortBy('order')) {
+      const mine = srcSets.filter((s) => s.sessionExerciseId === se.id);
+      if (se.skipped || !mine.length) continue;
+      const seId = uid();
+      await db.sessionExercises.add({ ...se, id: seId, sessionId: session.id, order: order++ });
+      await db.sets.bulkAdd(mine.map(({ updatedAt: _v, ...s }, i) => ({ ...s, id: uid(), sessionId: session.id, sessionExerciseId: seId, order: i, date, completed: false, completedAt: null, isPR: false })));
+    }
+    return session.id;
+  });
+}

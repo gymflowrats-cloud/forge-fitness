@@ -228,7 +228,7 @@ export function TodayHome({
         <div className="card p-3">
           <div className="flex items-center justify-between px-1 pb-2">
             <div className="font-extrabold">This week</div>
-            <div className="text-[13px] text-muted tabular">{weekDone} / {weekPlanned || '–'} workouts</div>
+            <button className="text-[13px] font-bold text-primary min-h-[44px] -my-2.5" onClick={() => nav('/history')}>All workouts</button>
           </div>
           <div className="grid grid-cols-7 gap-1">
             {data.week.map((d) => {

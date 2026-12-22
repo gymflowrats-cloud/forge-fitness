@@ -23,6 +23,7 @@ const Stats = lazy(() => import('./features/stats/Stats'));
 const Coach = lazy(() => import('./features/coach/Coach'));
 const Achievements = lazy(() => import('./features/achievements/Achievements'));
 const WeeklyRecap = lazy(() => import('./features/recap/WeeklyRecap'));
+const History = lazy(() => import('./features/history/History'));
 const RemindersSettings = lazy(() => import('./features/settings/RemindersSettings'));
 const CloudSync = lazy(() => import('./features/settings/CloudSync'));
 import { syncConfigured } from './services/syncEnv';
@@ -69,7 +70,7 @@ function Shell({ onboarded }: { onboarded: boolean }) {
     const t = setTimeout(() => {
       [
         () => import('./features/stats/Stats'), () => import('./features/coach/Coach'), () => import('./features/achievements/Achievements'),
-        () => import('./features/recap/WeeklyRecap'), () => import('./features/settings/RemindersSettings'), () => import('./features/settings/TemplateEditor'),
+        () => import('./features/recap/WeeklyRecap'), () => import('./features/history/History'), () => import('./features/settings/RemindersSettings'), () => import('./features/settings/TemplateEditor'),
         () => import('./features/settings/AISettings'), () => import('./features/settings/Backup'), () => import('./features/settings/HealthSettings'),
       ].forEach((load) => load().catch(() => {}));
     }, 800);
@@ -116,6 +117,7 @@ function Shell({ onboarded }: { onboarded: boolean }) {
         <Route path="/stats" element={<Stats />} />
         <Route path="/coach" element={<Coach />} />
         <Route path="/achievements" element={<Achievements />} />
+        <Route path="/history" element={<History />} />
         <Route path="/recap" element={<WeeklyRecap />} />
         <Route path="/settings" element={<SettingsHome />} />
         <Route path="/settings/profile" element={<ProfileSettings />} />

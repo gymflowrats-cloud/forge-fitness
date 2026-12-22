@@ -1,5 +1,5 @@
 import { ChartArt, FlameArt } from '../../components/Art';
-import { ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AchievementsSummary } from '../achievements/Achievements';
@@ -41,6 +41,14 @@ export default function Stats() {
       {tab === 'gym' && (
         <div className="space-y-3 mb-4">
           <AchievementsSummary onClick={() => nav('/achievements')} />
+          <button onClick={() => nav('/history')} className="card p-4 w-full text-left flex items-center gap-3 active:scale-[0.99] transition-transform">
+            <span className="h-11 w-11 shrink-0 rounded-[14px] bg-primary/15 text-primary flex items-center justify-center"><CalendarDays size={22} /></span>
+            <div className="flex-1 min-w-0">
+              <div className="font-extrabold">Workout history</div>
+              <div className="text-[13px] text-muted">Every set you've logged. Search it or repeat it.</div>
+            </div>
+            <ChevronRight size={20} className="text-muted" />
+          </button>
           <button onClick={() => nav('/recap')} className="card p-4 w-full text-left flex items-center gap-3 active:scale-[0.99] transition-transform">
             <div className="-my-3 -ml-2 shrink-0"><FlameArt size={64} /></div>
             <div className="flex-1 min-w-0">
