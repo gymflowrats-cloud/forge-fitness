@@ -7,6 +7,7 @@ import { isStandalone } from '../../services/push';
 import { Link } from 'react-router-dom';
 import { BackHeader, Page } from '../../components/Layout';
 import { useProfile, useSettings } from '../../hooks/useData';
+import { cloudSignedIn } from '../../hooks/useReminders';
 import { Avatar } from '../../components/Avatar';
 import { syncConfigured } from '../../services/syncEnv';
 import { GOAL_LABELS } from '../onboarding/Onboarding';
@@ -115,7 +116,7 @@ export default function SettingsHome() {
           <Row to="/settings/reset" icon={<AlertTriangle size={20} />} title="Reset all data" />
         </div>
         <p className="text-center text-xs text-muted pt-2 flex items-center justify-center gap-1.5">
-          <Dumbbell size={14} /> Forge · data stays on this device
+          <Dumbbell size={14} /> Forge · {cloudSignedIn() ? 'synced with your account' : 'data stays on this device'}
         </p>
       </div>
     </Page>

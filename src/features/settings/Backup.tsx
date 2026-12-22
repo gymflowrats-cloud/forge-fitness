@@ -5,6 +5,7 @@ import { AlertRow, toast } from '../../components/Feedback';
 import { BackHeader, Page } from '../../components/Layout';
 import { BottomSheet } from '../../components/Sheet';
 import { useSettings, useUnits } from '../../hooks/useData';
+import { cloudSignedIn } from '../../hooks/useReminders';
 import { exportBackupFile, exportCSV, importBackup, inspectBackup, type BackupSummary } from '../../services/backup';
 
 export default function Backup() {
@@ -21,7 +22,7 @@ export default function Backup() {
       <BackHeader title="Backup & export" />
       <div className="space-y-4">
         <AlertRow tone={days == null || days >= 14 ? 'warn' : 'success'}>
-          {days == null ? 'You have never backed up.' : `Last backup ${days === 0 ? 'today' : `${days} day${days > 1 ? 's' : ''} ago`}.`} All data lives only on this phone — if you delete the home-screen app or clear Safari data, it's gone. Export a backup every week or two and save it to Files / iCloud Drive.
+          {days == null ? 'You have never backed up.' : `Last backup ${days === 0 ? 'today' : `${days} day${days > 1 ? 's' : ''} ago`}.`} {cloudSignedIn() ? 'Cloud sync covers your workouts, food and measurements, but not photos. A backup file includes them.' : 'All data lives only on this phone. If you delete the home-screen app or clear Safari data, it is gone.'}
         </AlertRow>
 
         <div className="card p-5 space-y-3">

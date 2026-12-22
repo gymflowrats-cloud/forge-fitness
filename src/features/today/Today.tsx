@@ -2,7 +2,7 @@ import { DumbbellArt, MoonArt } from '../../components/Art';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Database, Flag, LayoutList, Plus, Ruler, Target, Trophy, Utensils } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { HeroCard, HeroPill, HeroSplit } from '../../components/Card';
 import { Chip, ChipRow, ProgressBar } from '../../components/Controls';
 import { DateChips } from '../../components/DateChips';
@@ -16,9 +16,11 @@ import type { Exercise, SessionExercise, Template, WorkoutSet, WorkoutSession } 
 import { addExtraExercise, createSession, removeSessionExercise, deleteSession, ensureScheduledSession, getSessionForDate, lastPerformance, sessionHasCompletedSets, switchTemplate } from '../../db/workouts';
 import { useExerciseMap, useProfile, useSettings, useUnits, useWeightStep } from '../../hooks/useData';
 import { useNow } from '../../hooks/useNow';
+import { useSelectedDate } from '../../hooks/useToday';
+import { useWakeLock } from '../../hooks/useWakeLock';
 import { useReminders } from '../../hooks/useReminders';
 import { totalVolume } from '../../lib/calc';
-import { WEEKDAYS_SHORT, prettyDate, todayKey, weekdayOf } from '../../lib/dates';
+import { WEEKDAYS_SHORT, prettyDate, weekdayOf } from '../../lib/dates';
 import { fmtDuration, fmtInt } from '../../lib/format';
 import { lbToKg } from '../../lib/units';
 import { ExerciseCard } from './ExerciseCard';
@@ -40,8 +42,13 @@ export default function Today() {
   const step = useWeightStep();
   const exMap = useExerciseMap();
   const reminders = useReminders();
-  const [date, setDate] = useState(todayKey());
-  const isToday = date === todayKey();
+  const [params, setParams] = useSearchParams();
+  const [date, setDate, today] = useSelectedDate(params.get('date'));
+  const isToday = date === today;
+  // Opened from workout history (#/today?date=…): show that day, then clean the URL.
+  useEffect(() => {
+    if (params.get('date')) setParams({}, { replace: true });
+  }, [params, setParams]);
 
   // Auto-load today's scheduled template
   useEffect(() => {
@@ -95,6 +102,7 @@ export default function Today() {
 
   const focusMode = settings.logView !== 'list';
   const inWorkout = !!session && !!session.startedAt && session.status !== 'done' && isToday;
+  useWakeLock(inWorkout && settings.keepAwake);
   const compact = inWorkout && !showPickers; // mid-workout: only the workout, in either view
   const seHasOpen = (id: string) => sets.some((s) => s.sessionExerciseId === id && !s.completed);
   const focusedSe = focusId && activeSes.some((s) => s.id === focusId) && seHasOpen(focusId) ? focusId : activeSes.find((s) => seHasOpen(s.id))?.id ?? null;
@@ -199,7 +207,7 @@ export default function Today() {
             <Banner icon={<Ruler size={26} />} title="Weekly measurements due" sub="Log weight & measurements in Body" onClick={() => nav('/body?checkin=1')} onDismiss={() => dismiss(reminders.checkInKey)} />
           )}
           {reminders.backupDue && (
-            <Banner icon={<Database size={24} />} title="Back up your data" sub="It's been 2+ weeks. Data lives only on this phone." onClick={() => nav('/settings/backup')} onDismiss={() => dismiss(reminders.backupKey)} />
+            <Banner icon={<Database size={24} />} title="Back up your data" sub={reminders.backupSub} onClick={() => nav('/settings/backup')} onDismiss={() => dismiss(reminders.backupKey)} />
           )}
         </div>
         {switchSheet}
@@ -245,7 +253,7 @@ export default function Today() {
           <Banner icon={<Ruler size={26} />} title="Weekly measurements due" sub="Log weight & measurements in Body" onClick={() => nav('/body?checkin=1')} onDismiss={() => dismiss(reminders.checkInKey)} />
         )}
         {reminders.backupDue && isToday && (
-          <Banner icon={<Database size={24} />} title="Back up your data" sub="It's been 2+ weeks. Data lives only on this phone." onClick={() => nav('/settings/backup')} onDismiss={() => dismiss(reminders.backupKey)} />
+          <Banner icon={<Database size={24} />} title="Back up your data" sub={reminders.backupSub} onClick={() => nav('/settings/backup')} onDismiss={() => dismiss(reminders.backupKey)} />
         )}
       </div>
 

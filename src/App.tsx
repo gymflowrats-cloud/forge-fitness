@@ -4,10 +4,12 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Toaster } from './components/Feedback';
 import { CelebrationLayer } from './components/Celebrate';
 import { TabBar } from './components/Layout';
+import { UpdatePrompt } from './components/UpdatePrompt';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db/db';
 import { initDb } from './db/init';
 import { getSettings, justOnboarded } from './db/settings';
+import { closeForgottenWorkouts } from './db/workouts';
 import { useSettings } from './hooks/useData';
 import { setLook, setTheme, type Palette } from './lib/theme';
 import { autoSync } from './services/googleHealth';
@@ -62,6 +64,7 @@ function Shell({ onboarded }: { onboarded: boolean }) {
     // Cloud sync (only in builds with Supabase settings): restore session and auto-sync in the background.
     if (syncConfigured) import('./services/syncClient').then((m) => m.startSync()).catch(() => {});
     refreshRemindersOnOpen();
+    closeForgottenWorkouts().catch(() => {});
     // Load every screen's code in the background so the first visit to a tab never flashes blank.
     const t = setTimeout(() => {
       [
@@ -133,6 +136,7 @@ function Shell({ onboarded }: { onboarded: boolean }) {
       </Suspense>
       {!hideTabs && <TabBar />}
       <Toaster />
+      <UpdatePrompt />
       <CelebrationLayer />
       {isOnboarded && <AchievementWatcher />}
     </>

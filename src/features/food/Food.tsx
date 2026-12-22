@@ -15,6 +15,7 @@ import { db } from '../../db/db';
 import { addWater, copyMealFromYesterday, defaultMealForNow, fiberTarget, saveCombo, sumLogs } from '../../db/food';
 import type { FoodLog } from '../../db/types';
 import { useProfile, useSettings } from '../../hooks/useData';
+import { useSelectedDate } from '../../hooks/useToday';
 import { shiftKey, todayKey } from '../../lib/dates';
 import { fmtInt } from '../../lib/format';
 import { AddFoodSheet } from './AddFoodSheet';
@@ -22,7 +23,7 @@ import { AddFoodSheet } from './AddFoodSheet';
 export default function Food() {
   const p = useProfile();
   const s = useSettings();
-  const [date, setDate] = useState(todayKey());
+  const [date, setDate, today] = useSelectedDate();
   const logs = useLiveQuery(() => db.foodLogs.where('date').equals(date).toArray(), [date], [] as FoodLog[]) ?? [];
   const water = useLiveQuery(() => db.water.get(date), [date]);
   const wear = useLiveQuery(() => db.wearableDays.get(date), [date]);
@@ -46,7 +47,7 @@ export default function Food() {
   const goal = p?.calorieTarget ?? 2200;
   const remaining = goal - t.calories;
   const over = remaining < 0;
-  const isToday = date === todayKey();
+  const isToday = date === today;
   const hour = new Date().getHours();
   const proteinShort = (p?.proteinG ?? 0) - t.protein;
   const meals = [...s.meals, ...[...new Set(logs.map((l) => l.meal))].filter((m) => !s.meals.includes(m))];

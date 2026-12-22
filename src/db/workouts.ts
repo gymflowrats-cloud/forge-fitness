@@ -3,7 +3,7 @@ import { db } from './db';
 import { suppressTransaction } from './syncLayer';
 import { uid } from '../lib/id';
 import { detectPR, e1rm, totalVolume } from '../lib/calc';
-import { weekdayOf } from '../lib/dates';
+import { todayKey, weekdayOf } from '../lib/dates';
 import { addExerciseToTemplate } from './routines';
 import type { SessionExercise, SetType, TemplateExercise, WorkoutSession, WorkoutSet } from './types';
 
@@ -251,11 +251,36 @@ export async function deleteSet(id: string) {
   await db.sets.delete(id);
 }
 
+/** Finishing this long after the last set means the button was forgotten, so the workout ended at that set. */
+const FORGOTTEN_MS = 2 * 3600 * 1000;
+
+/** When a workout really ended: now, or its last completed set if that was over two hours ago. */
+export function workoutEnd(sets: Pick<WorkoutSet, 'completed' | 'completedAt'>[], now = Date.now()): string {
+  const last = Math.max(0, ...sets.filter((s) => s.completed && s.completedAt).map((s) => Date.parse(s.completedAt!)));
+  return new Date(last && now - last > FORGOTTEN_MS ? last : now).toISOString();
+}
+
+/** Close earlier days' workouts that were started but never finished, so they don't run forever. Returns how many. */
+export async function closeForgottenWorkouts(today = todayKey(), now = Date.now()): Promise<number> {
+  const open = await db.workoutSessions.where('date').below(today).filter((s) => s.status === 'in_progress' && !!s.startedAt).toArray();
+  let n = 0;
+  for (const s of open) {
+    const sets = await db.sets.where('sessionId').equals(s.id).filter((x) => x.completed).toArray();
+    const end = workoutEnd(sets, now);
+    // No sets logged, or still active (a session running past midnight): leave it alone.
+    if (!sets.length || Date.parse(end) === now) continue;
+    await db.workoutSessions.update(s.id, { status: 'done', endedAt: end });
+    n++;
+  }
+  return n;
+}
+
 export async function finishSession(sessionId: string, rating: number | null, note: string) {
   const s = await db.workoutSessions.get(sessionId);
   if (!s) return;
+  const sets = await db.sets.where('sessionId').equals(sessionId).toArray();
   await db.workoutSessions.update(sessionId, {
-    status: 'done', rating, note, endedAt: s.endedAt ?? new Date().toISOString(), startedAt: s.startedAt ?? new Date().toISOString(),
+    status: 'done', rating, note, endedAt: s.endedAt ?? workoutEnd(sets), startedAt: s.startedAt ?? new Date().toISOString(),
   });
 }
 
@@ -271,7 +296,7 @@ export interface SessionSummary {
 export async function summarizeSession(sessionId: string): Promise<SessionSummary> {
   const s = await db.workoutSessions.get(sessionId);
   const sets = await db.sets.where('sessionId').equals(sessionId).toArray();
-  const end = s?.endedAt ? Date.parse(s.endedAt) : Date.now();
+  const end = Date.parse(s?.endedAt ?? workoutEnd(sets));
   const durationSec = s?.startedAt ? Math.round((end - Date.parse(s.startedAt)) / 1000) : 0;
   let prevVolume: number | null = null;
   let prevDate: string | null = null;

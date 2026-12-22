@@ -14,9 +14,11 @@ import { db } from '../../db/db';
 import { dismiss } from '../../db/settings';
 import { MEASUREMENT_KEYS, MEASUREMENT_LABELS, type BodyWeight, type Measurement } from '../../db/types';
 import { useProfile, useUnits } from '../../hooks/useData';
+import { useSelectedDate } from '../../hooks/useToday';
 import { useReminders } from '../../hooks/useReminders';
 import { movingAverage } from '../../lib/calc';
-import { prettyDate, shiftKey, todayKey } from '../../lib/dates';
+import { forecastGoal } from '../../lib/energy';
+import { prettyDate, shiftKey } from '../../lib/dates';
 import { fmtNum, fmtSigned } from '../../lib/format';
 import { uid } from '../../lib/id';
 import { fromDispW, lUnit, toDispL, toDispW, wUnit } from '../../lib/units';
@@ -32,7 +34,7 @@ export default function Body() {
   const units = useUnits();
   const reminders = useReminders();
   const [params, setParams] = useSearchParams();
-  const [date, setDate] = useState(todayKey());
+  const [date, setDate, today] = useSelectedDate();
   const [w, setW] = useState<number | null>(null);
   const [checkIn, setCheckIn] = useState(false);
   const [editM, setEditM] = useState<Measurement | null>(null);
@@ -55,13 +57,14 @@ export default function Body() {
   const latest = weights[weights.length - 1];
   const ma = movingAverage(weights.map((x) => ({ date: x.date, value: x.weight })), 7);
   const trendNow = ma[ma.length - 1]?.value ?? null;
-  const weekAgoKey = shiftKey(todayKey(), -7);
+  const weekAgoKey = shiftKey(today, -7);
   const trendWeekAgo = [...ma].reverse().find((x) => x.date <= weekAgoKey)?.value ?? null;
   const weekChange = trendNow != null && trendWeekAgo != null ? trendNow - trendWeekAgo : null;
   const start = p?.startWeight ?? weights[0]?.weight ?? null;
   const sinceStart = latest && start != null ? latest.weight - start : null;
   const goal = p?.goalWeight ?? null;
   const toGoalPct = goal != null && start != null && latest ? Math.max(0, Math.min(1, (start - latest.weight) / (start - goal || 1))) : 0;
+  const forecast = forecastGoal(weights.map((x) => ({ date: x.date, value: x.weight })), goal, today);
   const wantDown = goal != null && start != null ? goal < start : true;
   const good = (d: number | null) => (d == null || Math.abs(d) < 0.05 ? undefined : (d < 0) === wantDown ? 'success' : 'danger') as 'success' | 'danger' | undefined;
 
@@ -71,7 +74,7 @@ export default function Body() {
       throw new Error('invalid');
     }
     await db.bodyWeights.put({ id: onDate?.id ?? uid(), date, weight: fromDispW(w, units) });
-    toast(`Saved ${w} ${wUnit(units)} for ${date === todayKey() ? 'today' : prettyDate(date)}`, 'success');
+    toast(`Saved ${w} ${wUnit(units)} for ${date === today ? 'today' : prettyDate(date)}`, 'success');
   }
 
   const summarize = (m: Measurement) =>
@@ -109,6 +112,12 @@ export default function Body() {
           ]}
         />
         {goal != null && <ProgressBar light value={toGoalPct} max={1} className="mt-4" />}
+        {forecast && (
+          <div className="mt-3 text-[14px] text-white/75">
+            {forecast.kind === 'date' ? <>At this pace you reach your goal around <b className="text-white">{prettyDate(forecast.date, 'd MMM yyyy')}</b></>
+              : forecast.kind === 'reached' ? 'You are at your goal weight.' : 'Your recent trend isn\'t heading to your goal.'}
+          </div>
+        )}
       </HeroCard>
 
       <div className="card p-5 mt-4">
@@ -116,7 +125,7 @@ export default function Body() {
           <div className="-my-2 -ml-1"><ScaleArt size={60} /></div>
           <div>
             <div className="font-bold text-[17px]">Log weight</div>
-            <div className="text-[13px] text-muted">{date === todayKey() ? 'Today' : prettyDate(date)}{onDate ? ' · already logged' : ''}</div>
+            <div className="text-[13px] text-muted">{date === today ? 'Today' : prettyDate(date)}{onDate ? ' · already logged' : ''}</div>
           </div>
         </div>
         <div className="flex gap-3 mt-4">

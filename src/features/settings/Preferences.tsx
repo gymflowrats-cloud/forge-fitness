@@ -102,6 +102,12 @@ export default function Preferences() {
             <span className="font-semibold">Sound when rest ends</span>
             <Toggle checked={s.restSound} onChange={(v) => setSetting('restSound', v)} label="Rest timer sound" />
           </div>
+          {'wakeLock' in navigator && (
+            <div className="flex items-center justify-between min-h-[44px] gap-3">
+              <span className="font-semibold">Keep screen on during workouts</span>
+              <Toggle checked={s.keepAwake} onChange={(v) => setSetting('keepAwake', v)} label="Keep screen on during workouts" />
+            </div>
+          )}
         </div>
         <Field label="Meals (comma separated)">
           <input

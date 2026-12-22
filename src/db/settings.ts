@@ -22,6 +22,8 @@ export interface AppSettings {
   backupReminderSnoozedAt: string | null;
   dismissed: Record<string, string>;
   restSound: boolean;
+  /** Keep the screen on during a workout. */
+  keepAwake: boolean;
   logView: 'focus' | 'list';
   googleClientId: string;
   lastHealthSync: string | null;
@@ -57,6 +59,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   backupReminderSnoozedAt: null,
   dismissed: {},
   restSound: true,
+  keepAwake: true,
   logView: 'focus',
   googleClientId: '',
   lastHealthSync: null,
