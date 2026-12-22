@@ -23,6 +23,7 @@ import { fmtNum, fmtSigned } from '../../lib/format';
 import { uid } from '../../lib/id';
 import { fromDispW, lUnit, toDispL, toDispW, wUnit } from '../../lib/units';
 import { MeasurementSheet, usePhotoUrl } from './MeasurementSheet';
+import { ProgressPhotos } from './ProgressPhotos';
 
 function Thumb({ id, fallback }: { id: string | null; fallback: string }) {
   const url = usePhotoUrl(id);
@@ -154,6 +155,8 @@ export default function Body() {
           ))}
         </div>
       )}
+
+      <ProgressPhotos measurements={measurements} weights={weights} units={units} onOpen={(m) => { setEditM(m); setCheckIn(true); }} />
 
       <SectionTitle title="Weight log" sub={`${weights.length} entries`} />
       <div className="space-y-2">
