@@ -35,7 +35,7 @@ export default function Body() {
   const units = useUnits();
   const reminders = useReminders();
   const [params, setParams] = useSearchParams();
-  const [date, setDate, today] = useSelectedDate();
+  const { date, setDate, today } = useSelectedDate();
   const [w, setW] = useState<number | null>(null);
   const [checkIn, setCheckIn] = useState(false);
   const [allCheckIns, setAllCheckIns] = useState(false);
@@ -66,7 +66,7 @@ export default function Body() {
   const sinceStart = latest && start != null ? latest.weight - start : null;
   const goal = p?.goalWeight ?? null;
   const toGoalPct = goal != null && start != null && latest ? Math.max(0, Math.min(1, (start - latest.weight) / (start - goal || 1))) : 0;
-  const forecast = forecastGoal(weights.map((x) => ({ date: x.date, value: x.weight })), goal, today);
+  const forecast = forecastGoal(weights.map((x) => ({ date: x.date, value: x.weight })), goal, today, start);
   const wantDown = goal != null && start != null ? goal < start : true;
   const good = (d: number | null) => (d == null || Math.abs(d) < 0.05 ? undefined : (d < 0) === wantDown ? 'success' : 'danger') as 'success' | 'danger' | undefined;
 
@@ -117,7 +117,7 @@ export default function Body() {
         {forecast && (
           <div className="mt-3 text-[14px] text-white/75">
             {forecast.kind === 'date' ? <>At this pace you reach your goal around <b className="text-white">{prettyDate(forecast.date, 'd MMM yyyy')}</b></>
-              : forecast.kind === 'reached' ? 'You are at your goal weight.' : 'Your recent trend isn\'t heading to your goal.'}
+              : forecast.kind === 'reached' ? 'You are at your goal weight.' : forecast.kind === 'passed' ? "You've passed your goal weight." : 'Your recent trend isn\'t heading to your goal.'}
           </div>
         )}
       </HeroCard>

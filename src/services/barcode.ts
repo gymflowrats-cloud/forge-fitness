@@ -23,6 +23,19 @@ export function validBarcode(code: string): boolean {
   return (10 - (sum % 10)) % 10 === check;
 }
 
+/** A UPC-E code (8 digits, on small packs) as the full 12-digit UPC-A it stands for. Null if it isn't one. */
+export function expandUpcE(code: string): string | null {
+  if (!/^[01]\d{7}$/.test(code)) return null;
+  const d = code.slice(1, 7);
+  const k = Number(d[5]);
+  const body = k <= 2 ? `${d.slice(0, 2)}${k}0000${d.slice(2, 5)}` : k === 3 ? `${d.slice(0, 3)}00000${d.slice(3, 5)}` : k === 4 ? `${d.slice(0, 4)}00000${d[4]}` : `${d.slice(0, 5)}0000${k}`;
+  const full = code[0] + body + code[7];
+  return validBarcode(full) ? full : null;
+}
+
+/** What a typed number may mean, likeliest first: 8 digits starting 0 or 1 can be UPC-E or EAN-8. */
+export const barcodeCandidates = (code: string): string[] => [expandUpcE(code), validBarcode(code) ? code : null].filter((c): c is string => !!c);
+
 const num = (v: unknown): number | null => {
   const n = typeof v === 'string' && v.trim() ? Number(v) : v;
   return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : null;
@@ -54,8 +67,18 @@ export function parseProduct(barcode: string, raw: unknown): Product | null {
 
 const FIELDS = 'product_name,brands,serving_quantity,serving_quantity_unit,product_quantity_unit,nutriments';
 
-export async function lookupBarcode(code: string): Promise<Product> {
-  if (!validBarcode(code)) throw new BarcodeError("That isn't a full barcode. Check the digits and try again.");
+export async function lookupBarcode(typed: string): Promise<Product> {
+  const codes = barcodeCandidates(typed);
+  if (!codes.length) throw new BarcodeError("That isn't a full barcode. Check the digits and try again.");
+  for (const code of codes) {
+    const p = await fetchProduct(code);
+    if (p) return p;
+  }
+  throw new BarcodeError("This product isn't in the database yet. Add it in Quick instead.");
+}
+
+/** Null when the database doesn't know the code. */
+async function fetchProduct(code: string): Promise<Product | null> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 12000);
   let body: { status?: number; product?: unknown };
@@ -69,7 +92,7 @@ export async function lookupBarcode(code: string): Promise<Product> {
   } finally {
     clearTimeout(timer);
   }
-  if (!body.status) throw new BarcodeError("This product isn't in the database yet. Add it in Quick instead.");
+  if (!body.status) return null;
   const product = parseProduct(code, body.product);
   if (!product) throw new BarcodeError('The database has this product but no calories for it. Add it in Quick instead.');
   return product;

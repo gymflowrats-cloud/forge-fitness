@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { todayKey } from '../lib/dates';
 
 /** Today's date key. Updates at midnight and when Forge returns to the foreground (phones suspend timers). */
@@ -25,15 +25,21 @@ export function useToday(): string {
   return today;
 }
 
-/** A day picker's state: follows today across midnight, but stays put if the user picked another day. */
-export function useSelectedDate(initial?: string | null): [string, (d: string) => void, string] {
+/**
+ * A day picker's state. Follows today across midnight unless the user picked another day. While `hold` is true
+ * (a workout is running, a form is open) it waits, then moves on once that ends.
+ */
+export function useSelectedDate(opts: { initial?: string | null; hold?: boolean } = {}) {
   const today = useToday();
-  const [date, setDate] = useState(initial ?? today);
-  const prev = useRef(today);
+  const [date, set] = useState(opts.initial ?? today);
+  const following = useRef(date === today);
+  const setDate = useCallback((d: string) => {
+    following.current = d === todayKey();
+    set(d);
+  }, []);
+  const hold = !!opts.hold;
   useEffect(() => {
-    const was = prev.current;
-    prev.current = today;
-    if (was !== today) setDate((d) => (d === was ? today : d));
-  }, [today]);
-  return [date, setDate, today];
+    if (following.current && !hold) set(today);
+  }, [today, hold]);
+  return { date, setDate, today, /** Still on yesterday only because of `hold`. */ held: following.current && date !== today };
 }

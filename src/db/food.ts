@@ -34,6 +34,16 @@ export async function upsertFood(item: FoodItemInput, favorite = false): Promise
   return f.id;
 }
 
+/**
+ * Log a scanned product. If a saved food has the same name but different values (another pack size, or typed by
+ * hand), the serving is added to the name, so re-adding from Saved logs the right one.
+ */
+export async function logScanned(date: string, meal: string, item: FoodItemInput) {
+  const same = (await db.foods.toArray()).find((f) => norm(f.name) === norm(item.name));
+  const differs = same && (Math.abs(same.calories - item.calories) > 1 || same.servingDesc !== item.servingDesc);
+  return logFood(date, meal, differs ? { ...item, name: `${item.name} (${item.servingDesc})` } : item);
+}
+
 export async function logFood(date: string, meal: string, item: FoodItemInput, source: FoodLog['source'] = 'manual', favorite = false) {
   const servings = item.servings ?? 1;
   const foodId = await upsertFood(item, favorite);

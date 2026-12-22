@@ -4,7 +4,7 @@ import { buildHistory, monthGrid, searchHistory, shiftMonth } from '../lib/histo
 import { db } from './db';
 import { initDb } from './init';
 import { createStarterRoutine } from './routines';
-import { ensureScheduledSession, repeatSession, toggleSetComplete, updateSet } from './workouts';
+import { createSession, ensureScheduledSession, getSessionForDate, repeatSession, toggleSetComplete, updateSet } from './workouts';
 
 const MON = '2026-11-02';
 const load = async () => buildHistory(await db.workoutSessions.toArray(), await db.sets.toArray(), new Map((await db.sessionExercises.toArray()).map((s) => [s.id, s.order])), new Map((await db.exercises.toArray()).map((e) => [e.id, e.name])));
@@ -43,7 +43,9 @@ describe('workout history', () => {
   it('repeats a workout with its weights, unticked, replacing an untouched one', async () => {
     const src = await logged('2026-11-16');
     await ensureScheduledSession('2026-11-23');
-    const id = (await repeatSession(src, '2026-11-23'))!;
+    const r = await repeatSession(src, '2026-11-23');
+    if (typeof r === 'string') throw new Error(r);
+    const { id } = r;
     expect((await db.workoutSessions.where('date').equals('2026-11-23').toArray()).map((s) => s.id)).toEqual([id]);
     const sets = await db.sets.where('sessionId').equals(id).toArray();
     expect(sets).toHaveLength(2);
@@ -54,8 +56,26 @@ describe('workout history', () => {
   it('refuses to replace a workout that has logged sets', async () => {
     const src = await logged('2026-11-30');
     const today = await logged('2026-12-07');
-    expect(await repeatSession(src, '2026-12-07')).toBeNull();
+    expect(await repeatSession(src, '2026-12-07', true)).toBe('logged');
     expect(await db.sets.where('sessionId').equals(today).count()).toBeGreaterThan(0);
+  });
+
+  it('asks before replacing a workout you changed but have not ticked', async () => {
+    const src = await logged('2026-12-14');
+    const id = (await ensureScheduledSession('2026-12-21'))!;
+    const s0 = (await db.sets.where('sessionId').equals(id).toArray())[0]!;
+    await updateSet(s0.id, { weight: 315, reps: 3 });
+    expect(await repeatSession(src, '2026-12-21')).toBe('confirm');
+    expect(await db.sets.get(s0.id)).toMatchObject({ weight: 315 });
+    expect(typeof (await repeatSession(src, '2026-12-21', true))).toBe('object');
+    expect(await db.workoutSessions.get(id)).toBeUndefined();
+  });
+
+  it('opens the workout you asked for when a day has two', async () => {
+    const a = await logged('2026-12-28');
+    const b = await createSession('2026-12-28', null);
+    expect((await getSessionForDate('2026-12-28', b))!.id).toBe(b);
+    expect((await getSessionForDate('2026-12-28', a))!.id).toBe(a);
   });
 
   it('lays out months from Monday', () => {

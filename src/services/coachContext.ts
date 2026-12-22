@@ -3,7 +3,8 @@ import { fiberTarget } from '../db/food';
 import { db } from '../db/db';
 import { adherence, e1rm, movingAverage, totalVolume, weeklyRate } from '../lib/calc';
 import { WEEKDAYS_SHORT, shiftKey, todayKey, weekdayOf } from '../lib/dates';
-import { measureExpenditure } from '../lib/energy';
+import { getSettings } from '../db/settings';
+import { measureBurn } from '../lib/energy';
 import { exerciseProgress, trainedDates } from '../lib/stats';
 import { lUnit, toDispL, toDispW, wUnit } from '../lib/units';
 import { MEASUREMENT_KEYS } from '../db/types';
@@ -98,7 +99,7 @@ export async function buildCoachContext() {
     days.set(l.date, d);
   }
   const dl = [...days.values()];
-  const burn = measureExpenditure(weights.map((w) => ({ date: w.date, value: w.weight })), [...days].map(([date, d]) => ({ date, value: d.c })), today);
+  const burn = profile && measureBurn(weights.map((w) => ({ date: w.date, value: w.weight })), [...days].map(([date, d]) => ({ date, value: d.c })), today, profile, (await getSettings()).lowFoodDays);
   const avg = (a: number[]) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null);
 
   return {
@@ -128,9 +129,9 @@ export async function buildCoachContext() {
           .sort((a, b) => a.date.localeCompare(b.date))
           .map((w) => ({ date: w.date, steps: w.steps, kcalBurned: w.caloriesOut, restingHr: w.restingHr, hrvMs: w.hrvMs, sleepMin: w.sleepMin }))
       : 'not connected',
-    measured_daily_burn: burn.ready
-      ? { kcal: burn.kcal, plusMinus: burn.margin, basis: 'computed from logged intake and weight trend; prefer this over formula maintenance' }
-      : 'not enough food logs or weigh-ins yet',
+    measured_daily_burn: burn?.state === 'ready'
+      ? { kcal: burn.kcal, plusMinus95pct: burn.margin, basis: 'estimated from logged intake and weight trend; unlogged food makes it read low' }
+      : 'not available: the food logs or weigh-ins cannot support an estimate',
     nutrition_last_4_weeks: {
       daysLogged: dl.length, avgCalories: avg(dl.map((d) => d.c)), avgProteinG: avg(dl.map((d) => d.p)), avgFiberG: avg(dl.map((d) => d.fb)),
       daysProteinTargetHit: profile ? dl.filter((d) => d.p >= profile.proteinG * 0.95).length : null,

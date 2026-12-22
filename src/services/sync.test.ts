@@ -6,7 +6,7 @@ import { logFood } from '../db/food';
 import { defaultProfile, setSetting } from '../db/settings';
 import { initDb } from '../db/init';
 import { createStarterRoutine } from '../db/routines';
-import { createSession, ensureScheduledSession, getSessionForDate, toggleSetComplete } from '../db/workouts';
+import { closeForgottenWorkouts, createSession, ensureScheduledSession, getSessionForDate, toggleSetComplete } from '../db/workouts';
 import { syncWritesSettled, tombstoneId } from '../db/syncLayer';
 import { exportJSON, importBackup, inspectBackup } from './backup';
 import { applyRemote, pendingCount, pushPending, pullChanges, syncOnce, type RemoteRow, type SyncBackend } from './sync';
@@ -273,5 +273,28 @@ describe("automatic 'today' workouts", () => {
     const id = await createSession(MONDAY, null);
     await syncOnce(s.backend, 'user-1');
     expect(s.rows.has(`workoutSessions/${id}`)).toBe(true);
+  });
+});
+
+describe('workout left open on a second device', () => {
+  it('keeps the rating and note saved on the first one', async () => {
+    const s = fakeServer();
+    const day = '2026-12-14';
+    const id = await createSession(day, null);
+    await db.workoutSessions.update(id, { startedAt: '2026-12-14T17:00:00.000Z', status: 'in_progress' });
+    await db.sets.add({ id: 'only-set', date: day, sessionExerciseId: 'se', sessionId: id, exerciseId: 'ex', order: 0, setType: 'working', weight: 100, reps: 5, durationSec: null, distance: null, completed: true, completedAt: '2026-12-14T18:00:00.000Z', isPR: false });
+    await syncWritesSettled();
+    await syncOnce(s.backend, 'user-1'); // this device now holds the unfinished copy
+    // The other device finishes it.
+    const k = `workoutSessions/${id}`;
+    const r = s.rows.get(k)!;
+    await new Promise((z) => setTimeout(z, 5));
+    s.rows.set(k, { ...r, updated_at: new Date().toISOString(), server_updated_at: s.tick(), payload: { ...r.payload, status: 'done', rating: 5, note: 'Best yet', endedAt: '2026-12-14T18:00:00.000Z' } });
+    await new Promise((z) => setTimeout(z, 5));
+    expect(await closeForgottenWorkouts('2026-12-15', Date.parse('2026-12-15T08:00:00.000Z'))).toBe(1); // app opened here next day
+    await syncWritesSettled();
+    await syncOnce(s.backend, 'user-1');
+    expect(s.rows.get(k)!.payload).toMatchObject({ rating: 5, note: 'Best yet' });
+    expect(await db.workoutSessions.get(id)).toMatchObject({ status: 'done', rating: 5, note: 'Best yet' });
   });
 });

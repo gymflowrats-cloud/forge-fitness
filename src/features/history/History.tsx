@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { SearchBox } from '../../components/ExercisePicker';
 import { EmptyState, toast } from '../../components/Feedback';
 import { BackHeader, Page } from '../../components/Layout';
-import { FullSheet } from '../../components/Sheet';
+import { ConfirmSheet, FullSheet } from '../../components/Sheet';
 import { db } from '../../db/db';
 import type { WorkoutSet } from '../../db/types';
 import { repeatSession } from '../../db/workouts';
@@ -36,6 +36,7 @@ export default function History() {
   const [q, setQ] = useState('');
   const [limit, setLimit] = useState(PAGE);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<HistoryEntry | null>(null);
   const all = useLiveQuery(async () => {
     const [sessions, ses, sets, exercises] = await Promise.all([db.workoutSessions.toArray(), db.sessionExercises.toArray(), db.sets.filter((s) => s.completed).toArray(), db.exercises.toArray()]);
     return buildHistory(sessions, sets, new Map(ses.map((s) => [s.id, s.order])), new Map(exercises.map((e) => [e.id, e.name])));
@@ -53,6 +54,13 @@ export default function History() {
   const open = all.find((e) => e.id === openId) ?? null;
   const vol = (lb: number) => `${fmtInt(toDispW(lb, units) ?? 0)} ${wUnit(units)}`;
   const meta = (e: HistoryEntry) => [`${e.sets} sets`, e.volume > 0 && vol(e.volume), e.minutes && `${e.minutes} min`].filter(Boolean).join(' · ');
+  const repeat = async (e: HistoryEntry, replace: boolean) => {
+    const r = await repeatSession(e.id, today, replace);
+    if (r === 'confirm') return setConfirm(e);
+    if (typeof r === 'string') return toast(r === 'logged' ? "Today's workout already has logged sets, so it was left as it is." : 'That workout no longer exists.', 'error');
+    toast(`${e.name} is ready for today`, 'success');
+    nav('/today');
+  };
   const go = (by: number) => { setMonth(shiftMonth(month, by)); setDay(null); };
 
   return (
@@ -125,15 +133,10 @@ export default function History() {
         title={open?.name ?? ''}
         footer={open && (
           <div className="grid grid-cols-[auto_1fr] gap-2">
-            <button className="btn-secondary !rounded-btn min-h-[56px] px-5" onClick={() => nav(`/today?date=${open.date}`)}><Pencil size={18} /> Edit</button>
+            <button className="btn-secondary !rounded-btn min-h-[56px] px-5" onClick={() => nav(`/today?date=${open.date}&session=${open.id}`)}><Pencil size={18} /> Edit</button>
             <button
               className="btn-primary"
-              onClick={async () => {
-                if (await repeatSession(open.id)) {
-                  toast(`${open.name} is ready for today`, 'success');
-                  nav('/today');
-                } else toast("Today's workout already has logged sets, so it was left as it is.", 'error');
-              }}
+              onClick={() => repeat(open, false)}
             >
               <Repeat2 size={20} /> Do this today
             </button>
@@ -164,6 +167,15 @@ export default function History() {
           </div>
         )}
       </FullSheet>
+      <ConfirmSheet
+        open={!!confirm}
+        onClose={() => setConfirm(null)}
+        title="Replace today's workout?"
+        message="You've already started or changed today's workout. Replacing it removes those changes, and you can't undo that."
+        confirmLabel={`Replace with ${confirm?.name ?? ''}`}
+        danger
+        onConfirm={() => confirm && repeat(confirm, true)}
+      />
     </Page>
   );
 }

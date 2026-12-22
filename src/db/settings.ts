@@ -22,6 +22,10 @@ export interface AppSettings {
   backupReminderSnoozedAt: string | null;
   dismissed: Record<string, string>;
   restSound: boolean;
+  /** Calorie burn: are very low food days real, or missing food? Null = ask. */
+  lowFoodDays: 'eaten' | 'missed' | null;
+  /** Date the calorie target last changed from the measured burn. */
+  targetChangedOn: string | null;
   /** Keep the screen on during a workout. */
   keepAwake: boolean;
   logView: 'focus' | 'list';
@@ -59,6 +63,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   backupReminderSnoozedAt: null,
   dismissed: {},
   restSound: true,
+  lowFoodDays: null,
+  targetChangedOn: null,
   keepAwake: true,
   logView: 'focus',
   googleClientId: '',

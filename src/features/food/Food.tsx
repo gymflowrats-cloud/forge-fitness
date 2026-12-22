@@ -23,15 +23,15 @@ import { AddFoodSheet } from './AddFoodSheet';
 export default function Food() {
   const p = useProfile();
   const s = useSettings();
-  const [date, setDate, today] = useSelectedDate();
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<FoodLog | null>(null);
+  const { date, setDate, today } = useSelectedDate({ hold: adding || !!editing });
   const logs = useLiveQuery(() => db.foodLogs.where('date').equals(date).toArray(), [date], [] as FoodLog[]) ?? [];
   const water = useLiveQuery(() => db.water.get(date), [date]);
   const wear = useLiveQuery(() => db.wearableDays.get(date), [date]);
-  const [adding, setAdding] = useState(false);
   const [meal, setMeal] = useState(defaultMealForNow(s.meals));
   const [menuMeal, setMenuMeal] = useState<string | null>(null);
   const [comboName, setComboName] = useState('');
-  const [editing, setEditing] = useState<FoodLog | null>(null);
   const yLogs = useLiveQuery(() => db.foodLogs.where('date').equals(shiftKey(date, -1)).toArray(), [date], [] as FoodLog[]) ?? [];
   // Yesterday's non-empty meals: the tapped meal first, then its lunch/dinner partner, so swaps are one tap.
   const swapPair = (m: string | null) => ({ lunch: 'dinner', dinner: 'lunch' } as Record<string, string>)[(m ?? '').toLowerCase()];

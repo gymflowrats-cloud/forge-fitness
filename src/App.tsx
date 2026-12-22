@@ -11,6 +11,7 @@ import { initDb } from './db/init';
 import { getSettings, justOnboarded } from './db/settings';
 import { closeForgottenWorkouts } from './db/workouts';
 import { useSettings } from './hooks/useData';
+import { useToday } from './hooks/useToday';
 import { setLook, setTheme, type Palette } from './lib/theme';
 import { autoSync } from './services/googleHealth';
 import { refreshRemindersOnOpen, watchRestAlerts } from './services/push';
@@ -44,6 +45,10 @@ function Shell({ onboarded }: { onboarded: boolean }) {
   const loc = useLocation();
   const settings = useSettings();
   // Live flag (undefined while loading) so finishing onboarding is picked up immediately.
+  const today = useToday();
+  useEffect(() => {
+    closeForgottenWorkouts(today).catch(() => {});
+  }, [today]);
   const live = useLiveQuery(() => db.settings.get('onboarded').then((r) => !!r?.value), []);
   // justOnboarded() covers the gap between saving the flag and the live query noticing it.
   const isOnboarded = justOnboarded() || (live ?? onboarded);
@@ -65,7 +70,6 @@ function Shell({ onboarded }: { onboarded: boolean }) {
     // Cloud sync (only in builds with Supabase settings): restore session and auto-sync in the background.
     if (syncConfigured) import('./services/syncClient').then((m) => m.startSync()).catch(() => {});
     refreshRemindersOnOpen();
-    closeForgottenWorkouts().catch(() => {});
     // Load every screen's code in the background so the first visit to a tab never flashes blank.
     const t = setTimeout(() => {
       [

@@ -13,7 +13,7 @@ import { BottomSheet, ConfirmSheet } from '../../components/Sheet';
 import { db } from '../../db/db';
 import { dismiss, setSetting } from '../../db/settings';
 import type { Exercise, SessionExercise, Template, WorkoutSet, WorkoutSession } from '../../db/types';
-import { addExtraExercise, createSession, removeSessionExercise, deleteSession, ensureScheduledSession, getSessionForDate, lastPerformance, sessionHasCompletedSets, switchTemplate } from '../../db/workouts';
+import { addExtraExercise, createSession, removeSessionExercise, deleteSession, ensureScheduledSession, getSessionForDate, isRunning, lastPerformance, sessionHasCompletedSets, switchTemplate } from '../../db/workouts';
 import { useExerciseMap, useProfile, useSettings, useUnits, useWeightStep } from '../../hooks/useData';
 import { useNow } from '../../hooks/useNow';
 import { useSelectedDate } from '../../hooks/useToday';
@@ -43,7 +43,11 @@ export default function Today() {
   const exMap = useExerciseMap();
   const reminders = useReminders();
   const [params, setParams] = useSearchParams();
-  const [date, setDate, today] = useSelectedDate(params.get('date'));
+  const [running, setRunning] = useState(false);
+  const { date, setDate: pickDate, today, held } = useSelectedDate({ initial: params.get('date'), hold: running });
+  // From history: which workout to show when a day has two.
+  const [wantedId, setWantedId] = useState(params.get('session'));
+  const setDate = (d: string) => { setWantedId(null); pickDate(d); };
   const isToday = date === today;
   // Opened from workout history (#/today?date=…): show that day, then clean the URL.
   useEffect(() => {
@@ -55,7 +59,7 @@ export default function Today() {
     if (isToday) ensureScheduledSession(date);
   }, [date, isToday]);
 
-  const session = useLiveQuery(() => getSessionForDate(date), [date]);
+  const session = useLiveQuery(() => getSessionForDate(date, wantedId), [date, wantedId]);
   const templatesQ = useLiveQuery(() => db.templates.filter((t) => !t.archived).toArray().then((l) => l.sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''))), []);
   const templates: Template[] = templatesQ ?? [];
   const schedule = useLiveQuery(() => db.weekSchedule.toArray(), [], []) ?? [];
@@ -101,7 +105,11 @@ export default function Today() {
   const elapsed = session?.startedAt ? ((session.endedAt ? Date.parse(session.endedAt) : now) - Date.parse(session.startedAt)) / 1000 : 0;
 
   const focusMode = settings.logView !== 'list';
-  const inWorkout = !!session && !!session.startedAt && session.status !== 'done' && isToday;
+  const inWorkout = !!session && !!session.startedAt && session.status !== 'done' && (isToday || held);
+  // Past midnight, stay on a workout that's still going instead of jumping to the new day.
+  const stillGoing = (isToday || held) && isRunning(session, sets, now);
+  useEffect(() => setRunning(stillGoing), [stillGoing]);
+  useEffect(() => setFinishing(false), [date]);
   useWakeLock(inWorkout && settings.keepAwake);
   const compact = inWorkout && !showPickers; // mid-workout: only the workout, in either view
   const seHasOpen = (id: string) => sets.some((s) => s.sessionExerciseId === id && !s.completed);

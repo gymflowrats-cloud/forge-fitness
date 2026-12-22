@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chip, Field, NumberInput } from '../../components/Controls';
 import { toast } from '../../components/Feedback';
 import { MorphButton } from '../../components/MorphButton';
-import { logFood } from '../../db/food';
+import { logScanned } from '../../db/food';
 import { useOnline } from '../../hooks/useOnline';
 import { BarcodeError, lookupBarcode, type Product } from '../../services/barcode';
 
@@ -121,7 +121,7 @@ export function ScanAdd({ date, meal, onDone }: { date: string; meal: string; on
           className="bg-[linear-gradient(135deg,#F1FFC4_0%,#D9FA79_45%,#B4E43A_100%)] text-[#11180A] text-[17px] shadow-[0_14px_32px_-10px_rgb(200_246_70/0.75)]"
           onClick={async () => {
             const per = (v: number | null) => ((v ?? 0) * basis) / 100;
-            await logFood(date, meal, {
+            await logScanned(date, meal, {
               name: product.name, servingDesc: `${basis} ${unit}`, servings: Math.round((amount! / basis) * 1000) / 1000,
               calories: per(n.calories), protein: per(n.protein), carbs: per(n.carbs), fat: per(n.fat), fiber: per(n.fiber),
             });

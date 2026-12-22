@@ -13,8 +13,10 @@ const TABLES = [db.workoutSessions, db.sessionExercises, db.sets, db.templates, 
  * The workout to show for a day. If two devices each made one, a workout someone actually started beats an empty
  * one; the id breaks ties so every device picks the same.
  */
-export async function getSessionForDate(date: string): Promise<WorkoutSession | undefined> {
+export async function getSessionForDate(date: string, preferId?: string | null): Promise<WorkoutSession | undefined> {
   const list = await db.workoutSessions.where('date').equals(date).toArray();
+  const asked = preferId && list.find((s) => s.id === preferId);
+  if (asked) return asked;
   const rank = (s: WorkoutSession) => (s.status === 'done' ? 1 : s.startedAt ? 0 : 2);
   return list.sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))[0];
 }
@@ -251,6 +253,13 @@ export async function deleteSet(id: string) {
   await db.sets.delete(id);
 }
 
+/** Started, not finished, and used in the last two hours. */
+export function isRunning(s: Pick<WorkoutSession, 'startedAt' | 'status'> | undefined, sets: Pick<WorkoutSet, 'completed' | 'completedAt'>[], now = Date.now()): boolean {
+  if (!s?.startedAt || s.status === 'done') return false;
+  const last = Math.max(Date.parse(s.startedAt), ...sets.filter((x) => x.completed && x.completedAt).map((x) => Date.parse(x.completedAt!)));
+  return now - last <= FORGOTTEN_MS;
+}
+
 /** Finishing this long after the last set means the button was forgotten, so the workout ended at that set. */
 const FORGOTTEN_MS = 2 * 3600 * 1000;
 
@@ -269,7 +278,12 @@ export async function closeForgottenWorkouts(today = todayKey(), now = Date.now(
     const end = workoutEnd(sets, now);
     // No sets logged, or still active (a session running past midnight): leave it alone.
     if (!sets.length || Date.parse(end) === now) continue;
-    await db.workoutSessions.update(s.id, { status: 'done', endedAt: end });
+    await db.transaction('rw', db.workoutSessions, async () => {
+      // Derived, not a user edit: keep updatedAt and don't upload. A stamped write here would beat the rating and
+      // note saved on another device that this one hasn't pulled yet. Every device works out the same end by itself.
+      suppressTransaction(Dexie.currentTransaction!.idbtrans);
+      await db.workoutSessions.update(s.id, { status: 'done', endedAt: end });
+    });
     n++;
   }
   return n;
@@ -363,16 +377,25 @@ export async function toggleSupersetWithNext(seId: string): Promise<string | nul
   });
 }
 
+/** True once the user changed any part of it (automatic workouts carry no updatedAt until then). */
+async function isTouched(s: WorkoutSession): Promise<boolean> {
+  if (s.updatedAt || s.startedAt) return true;
+  const parts = [...(await db.sessionExercises.where('sessionId').equals(s.id).toArray()), ...(await db.sets.where('sessionId').equals(s.id).toArray())];
+  return parts.some((r) => r.updatedAt);
+}
+
 /**
  * Start today's workout as a copy of an earlier one: same exercises, sets, weights and reps, nothing ticked.
- * Replaces today's workout only while it has no completed sets; otherwise returns null and changes nothing.
+ * An automatic workout nobody touched is replaced quietly. One the user changed needs replace = true ('confirm'),
+ * and one with completed sets is never replaced ('logged').
  */
-export async function repeatSession(sourceId: string, date = todayKey()): Promise<string | null> {
+export async function repeatSession(sourceId: string, date = todayKey(), replace = false): Promise<{ id: string } | 'missing' | 'logged' | 'confirm'> {
   return db.transaction('rw', TABLES, async () => {
     const src = await db.workoutSessions.get(sourceId);
-    if (!src) return null;
+    if (!src) return 'missing';
     const existing = await db.workoutSessions.where('date').equals(date).toArray();
-    for (const s of existing) if (s.status === 'done' || (await sessionHasCompletedSets(s.id))) return null;
+    for (const s of existing) if (s.status === 'done' || (await sessionHasCompletedSets(s.id))) return 'logged';
+    if (!replace) for (const s of existing) if (await isTouched(s)) return 'confirm';
     for (const s of existing) await deleteSession(s.id);
     const session: WorkoutSession = {
       id: uid(), date, templateId: src.templateId, templateNameSnapshot: src.templateNameSnapshot, startedAt: null, endedAt: null, status: 'in_progress', rating: null, note: '',
@@ -387,6 +410,6 @@ export async function repeatSession(sourceId: string, date = todayKey()): Promis
       await db.sessionExercises.add({ ...se, id: seId, sessionId: session.id, order: order++ });
       await db.sets.bulkAdd(mine.map(({ updatedAt: _v, ...s }, i) => ({ ...s, id: uid(), sessionId: session.id, sessionExerciseId: seId, order: i, date, completed: false, completedAt: null, isPR: false })));
     }
-    return session.id;
+    return { id: session.id };
   });
 }

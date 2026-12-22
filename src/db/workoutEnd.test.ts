@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './db';
 import type { WorkoutSession, WorkoutSet } from './types';
-import { closeForgottenWorkouts, workoutEnd } from './workouts';
+import { closeForgottenWorkouts, isRunning, workoutEnd } from './workouts';
 
 const NOW = Date.parse('2026-12-22T07:00:00.000Z');
 const session = (over: Partial<WorkoutSession> = {}): WorkoutSession => ({
@@ -35,5 +35,15 @@ describe('workouts nobody finished', () => {
     await db.workoutSessions.bulkAdd([session({ id: 'today', date: '2026-12-22' }), session(), session({ id: 'empty' })]);
     await db.sets.add(set('2026-12-22T06:30:00.000Z'));
     expect(await closeForgottenWorkouts('2026-12-22', NOW)).toBe(0);
+  });
+});
+
+describe('a workout running past midnight', () => {
+  it('counts as running until two hours after the last set', () => {
+    const at = (iso: string) => Date.parse(iso);
+    expect(isRunning(session({ startedAt: '2026-12-21T23:30:00.000Z' }), [], at('2026-12-22T00:10:00.000Z'))).toBe(true);
+    expect(isRunning(session(), [set('2026-12-21T23:50:00.000Z')], at('2026-12-22T01:00:00.000Z'))).toBe(true);
+    expect(isRunning(session(), [set('2026-12-21T23:50:00.000Z')], at('2026-12-22T02:00:00.000Z'))).toBe(false);
+    expect(isRunning(session({ status: 'done' }), [], at('2026-12-21T17:05:00.000Z'))).toBe(false);
   });
 });
