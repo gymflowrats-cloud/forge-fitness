@@ -12,11 +12,12 @@ import { db } from '../../db/db';
 import { foodCatalog, frequentForMeal, logCombo, logFood, recentFoods, searchFoods, setLogServings, upsertFood } from '../../db/food';
 import { fmtNum } from '../../lib/format';
 import type { Food, MealCombo } from '../../db/types';
+import { ScanAdd } from './ScanAdd';
 import { useOnline } from '../../hooks/useOnline';
 import { useSettings } from '../../hooks/useData';
 import { GeminiError, imageToBase64, parseFoodPhoto, parseFoodText, type ParsedFood } from '../../services/gemini';
 
-type Tab = 'quick' | 'saved' | 'ai';
+type Tab = 'quick' | 'saved' | 'scan' | 'ai';
 
 export function AddFoodSheet({ open, onClose, date, meal, setMeal }: { open: boolean; onClose: () => void; date: string; meal: string; setMeal: (m: string) => void }) {
   const settings = useSettings();
@@ -25,7 +26,7 @@ export function AddFoodSheet({ open, onClose, date, meal, setMeal }: { open: boo
     <FullSheet open={open} onClose={onClose} title="Add Food">
       <div className="space-y-5">
         <SegmentedControl
-          options={[{ value: 'quick', label: 'Quick' }, { value: 'saved', label: 'Saved' }, { value: 'ai', label: <span className="inline-flex items-center gap-1.5"><Sparkles size={16} /> AI</span> }]}
+          options={[{ value: 'quick', label: 'Quick' }, { value: 'saved', label: 'Saved' }, { value: 'scan', label: 'Scan' }, { value: 'ai', label: <span className="inline-flex items-center gap-1.5"><Sparkles size={16} /> AI</span> }]}
           value={tab}
           onChange={setTab}
         />
@@ -39,6 +40,7 @@ export function AddFoodSheet({ open, onClose, date, meal, setMeal }: { open: boo
         </div>
         {tab === 'quick' && <QuickAdd date={date} meal={meal} onDone={onClose} />}
         {tab === 'saved' && <SavedFoods date={date} meal={meal} />}
+        {tab === 'scan' && <ScanAdd date={date} meal={meal} onDone={onClose} />}
         {tab === 'ai' && <AIAdd date={date} meal={meal} onDone={onClose} />}
       </div>
     </FullSheet>
