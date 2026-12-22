@@ -38,6 +38,7 @@ export default function Body() {
   const [date, setDate, today] = useSelectedDate();
   const [w, setW] = useState<number | null>(null);
   const [checkIn, setCheckIn] = useState(false);
+  const [allCheckIns, setAllCheckIns] = useState(false);
   const [editM, setEditM] = useState<Measurement | null>(null);
   const [delM, setDelM] = useState<Measurement | null>(null);
 
@@ -138,12 +139,14 @@ export default function Body() {
         </div>
       </div>
 
+      <ProgressPhotos measurements={measurements} weights={weights} units={units} onOpen={(m) => { setEditM(m); setCheckIn(true); }} />
+
       <SectionTitle title="Check-ins" sub="Weekly measurements & photos" action={<button className="btn-secondary" onClick={() => { setEditM(null); setCheckIn(true); }}>+ Add</button>} />
       {measurements.length === 0 ? (
         <EmptyState icon={<Ruler size={30} />} title="No check-ins yet" sub="Measure once a week, same time of day, for the cleanest trend." action={<button className="btn-primary" onClick={() => setCheckIn(true)}>Start weekly check-in</button>} />
       ) : (
         <div className="space-y-3">
-          {measurements.map((m) => (
+          {(allCheckIns ? measurements : measurements.slice(0, 4)).map((m) => (
             <ListRow
               key={m.id}
               title={prettyDate(m.date, 'EEE, MMM d, yyyy')}
@@ -153,10 +156,9 @@ export default function Body() {
               trailing={<button aria-label="Delete check-in" className="btn-ghost text-muted" onClick={() => setDelM(m)}><X size={20} /></button>}
             />
           ))}
+          {measurements.length > 4 && !allCheckIns && <button className="btn-secondary w-full !rounded-btn min-h-[52px]" onClick={() => setAllCheckIns(true)}>Show all {measurements.length} check-ins</button>}
         </div>
       )}
-
-      <ProgressPhotos measurements={measurements} weights={weights} units={units} onOpen={(m) => { setEditM(m); setCheckIn(true); }} />
 
       <SectionTitle title="Weight log" sub={`${weights.length} entries`} />
       <div className="space-y-2">

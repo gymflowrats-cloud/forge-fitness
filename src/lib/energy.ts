@@ -54,7 +54,7 @@ export function measureExpenditure(weights: Point[], intake: Point[], today: str
   return {
     ...base, ready: true, avgIntake: Math.round(avgIntake), ratePerWeek: rate,
     kcal: Math.round((avgIntake - (rate / 7) * KCAL_PER_LB) / 10) * 10,
-    margin: Math.max(50, Math.round(margin / 10) * 10),
+    margin: Math.max(100, Math.round(margin / 10) * 10),
   };
 }
 
