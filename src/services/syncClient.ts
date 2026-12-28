@@ -1,18 +1,20 @@
 // Supabase side of cloud sync: auth, the forge_records adapter, status for the UI, and auto-sync scheduling.
 // Loaded lazily (only when VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY were set at build time).
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { create } from 'zustand';
-import { onLocalChange } from '../db/db';
+import { claim, createFor, databaseOf, isEmpty, ownerOf, signedOutDatabase, switchTo, userData } from '../db/accounts';
+import { activeDbName, db, onLocalChange } from '../db/db';
 import { getMeta, pendingCount, syncOnce, type RemoteRow, type SyncBackend } from './sync';
+import { syncConfigured } from './syncEnv';
+import { useSyncStatus } from './syncStatus';
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-export const syncConfigured = !!(URL && ANON);
+const SESSION_KEY = 'forge.supabaseAuth';
 
 let client: SupabaseClient | null = null;
 function sb(): SupabaseClient {
   if (!syncConfigured) throw new Error('Cloud sync is not configured in this build.');
-  client ??= createClient(URL!, ANON!, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'forge.supabaseAuth' } });
+  client ??= createClient(URL!, ANON!, { auth: { persistSession: true, autoRefreshToken: true, storageKey: SESSION_KEY } });
   return client;
 }
 
@@ -50,13 +52,7 @@ export function supabaseBackend(c: SupabaseClient, userId: string): SyncBackend 
   };
 }
 
-// ---- Status for the Settings screen ----
-export type SyncState = 'disabled' | 'signed_out' | 'idle' | 'syncing' | 'error' | 'offline';
-interface Status { state: SyncState; email: string | null; userId: string | null; lastSyncedAt: string | null; pending: number; error: string | null }
-export const useSyncStatus = create<Status>(() => ({
-  state: syncConfigured ? 'signed_out' : 'disabled', email: null, userId: null, lastSyncedAt: null, pending: 0, error: null,
-}));
-const set = (p: Partial<Status>) => useSyncStatus.setState(p);
+const set = useSyncStatus.setState;
 
 async function refreshCounts() {
   set({ pending: await pendingCount(), lastSyncedAt: (await getMeta<string>('lastSyncedAt')) ?? null });
@@ -73,8 +69,9 @@ let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 export function syncNow(): Promise<void> {
   if (running) return running;
   running = (async () => {
-    const { userId } = useSyncStatus.getState();
-    if (!userId) return;
+    const { userId, account } = useSyncStatus.getState();
+    if (!userId || account !== 'ready') return;
+    if (activeDbName() !== db.name) return location.reload(); // the account was changed in another tab
     if (!navigator.onLine) {
       set({ state: 'offline' });
       return;
@@ -98,6 +95,12 @@ export function syncNow(): Promise<void> {
   return running;
 }
 
+/** For a "Try again" button. Starts over if signing in never got as far as opening the account's database. */
+export function retry() {
+  if (useSyncStatus.getState().account === 'ready') void syncNow();
+  else location.reload();
+}
+
 function scheduleSoon() {
   void refreshCounts();
   clearTimeout(debounceTimer);
@@ -110,8 +113,9 @@ export async function startSync() {
   if (!syncConfigured || started) return;
   started = true;
   const { data } = await sb().auth.getSession();
-  applySession(data.session?.user ?? null);
-  sb().auth.onAuthStateChange((_event, session) => applySession(session?.user ?? null));
+  await applySession(data.session?.user ?? null);
+  set({ checked: true });
+  sb().auth.onAuthStateChange((_event, session) => void applySession(session?.user ?? null));
   onLocalChange(() => useSyncStatus.getState().userId && scheduleSoon());
   window.addEventListener('online', () => void syncNow());
   window.addEventListener('offline', () => useSyncStatus.getState().userId && set({ state: 'offline' }));
@@ -120,10 +124,68 @@ export async function startSync() {
   void syncNow();
 }
 
-function applySession(user: { id: string; email?: string } | null) {
-  const prev = useSyncStatus.getState().userId;
-  set({ userId: user?.id ?? null, email: user?.email ?? null, state: user ? 'idle' : 'signed_out', error: null });
-  if (user && user.id !== prev) void syncNow();
+type User = { id: string; email?: string };
+let deciding: { id: string; done: Promise<void> } | null = null;
+
+/** Called for every session change (sign-in, restart, token refresh, sign-out). */
+function applySession(user: User | null): Promise<void> {
+  if (!user) {
+    // Includes a session that expired by itself: the database stays open, so nothing disappears.
+    deciding = null;
+    set({ userId: null, email: null, state: 'signed_out', account: 'none', found: null, error: null });
+    return Promise.resolve();
+  }
+  if (deciding?.id === user.id) return deciding.done;
+  set({ userId: user.id, email: user.email ?? null, state: 'idle', account: 'checking', found: null, error: null });
+  const done = openDatabaseFor(user).catch((e) => {
+    if (deciding?.id === user.id) deciding = null; // try again on the next session event
+    set({ state: 'error', error: (e as Error).message });
+  });
+  deciding = { id: user.id, done };
+  return done;
+}
+
+const current = (user: User) => useSyncStatus.getState().userId === user.id;
+
+/** Find the local database that belongs to `user`. Asks when this phone has data that belongs to nobody. */
+async function openDatabaseFor(user: User) {
+  const owner = await ownerOf();
+  if (owner === user.id) return ready(user);
+  const theirs = await databaseOf(user.id);
+  const found = owner ? null : await userData();
+  if (!current(user)) return;
+  if (theirs) return switchTo(theirs, found && !isEmpty(found) ? 'Signed in. What was logged while signed out stays separate on this phone.' : 'Signed in');
+  if (owner) return switchTo(await createFor(user.id), 'Signed in');
+  if (isEmpty(found!)) {
+    await claim(user.id);
+    return ready(user);
+  }
+  set({ account: 'choose', found });
+}
+
+function ready(user: User) {
+  if (!current(user)) return;
+  set({ account: 'ready', found: null });
+  void refreshCounts();
+  void syncNow();
+}
+
+// ---- Answers to "Is the data on this phone yours?" ----
+const pendingUser = (): User => {
+  const { userId, email, account } = useSyncStatus.getState();
+  if (!userId || account !== 'choose') throw new Error('Sign in again first.');
+  return { id: userId, email: email ?? undefined };
+};
+export async function addToAccount() {
+  const user = pendingUser();
+  await claim(user.id);
+  ready(user);
+}
+export async function keepSeparate() {
+  await switchTo(await createFor(pendingUser().id), 'Signed in. The other data stays separate on this phone.');
+}
+export async function cancelSignIn() {
+  await endSession();
 }
 
 // ---- Auth ----
@@ -131,19 +193,29 @@ export async function signUp(email: string, password: string): Promise<'signed_i
   const { data, error } = await sb().auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + import.meta.env.BASE_URL } });
   if (error) throw new Error(error.message);
   if (!data.session) return 'confirm_email';
-  applySession(data.session.user);
+  await applySession(data.session.user);
   return 'signed_in';
 }
 
 export async function signIn(email: string, password: string) {
   const { data, error } = await sb().auth.signInWithPassword({ email, password });
   if (error) throw new Error(error.message);
-  applySession(data.user);
+  await applySession(data.user);
 }
 
-/** Signs out of the cloud. Data on this phone stays as it is. */
+const atMost = (ms: number, p: Promise<unknown>) => Promise.race([p.catch(() => {}), new Promise((r) => setTimeout(r, ms))]);
+
+/** End the session on this phone only; other devices stay signed in. Works offline. */
+async function endSession() {
+  await atMost(4000, sb().auth.signOut({ scope: 'local' }));
+  localStorage.removeItem(SESSION_KEY);
+  await applySession(null);
+}
+
+/** Sign out. The account's database stays on this phone, closed, with anything not uploaded yet still queued. */
 export async function signOut() {
-  await syncNow().catch(() => {}); // last push before leaving
-  await sb().auth.signOut();
-  applySession(null);
+  await atMost(8000, syncNow()); // last upload before leaving
+  const next = await signedOutDatabase();
+  await endSession();
+  await switchTo(next, 'Signed out');
 }

@@ -1,6 +1,7 @@
 // Meal reminder push notifications. The phone subscribes with its browser's push service and registers that
 // address + meal times + time zone with our Cloudflare Worker (push-worker/), which sends at each meal time.
 import config from '../pushConfig.json';
+import { pushIsStale, pushRefreshed } from '../db/accounts';
 import { effectiveMealTimes, getSettings, setSetting } from '../db/settings';
 import { platform } from '../lib/install';
 
@@ -142,6 +143,23 @@ export async function sendTestReminder(): Promise<void> {
   if (!sub) throw new Error('not_subscribed');
   const r = await post('/test', { endpoint: sub.endpoint });
   if (!r.ok) throw new Error(`Push service answered ${r.status}`);
+}
+
+/**
+ * After changing account: this phone's reminders on the server are still the previous person's, so replace them
+ * with the open account's (none, if it has reminders off). Tried again on the next open if it fails.
+ */
+export async function replaceRemindersAfterSwitch(): Promise<void> {
+  if (!pushIsStale()) return;
+  try {
+    if (pushStatus() === 'ready' && Notification.permission === 'granted') {
+      const s = await getSettings();
+      if ((await currentSubscription(false)) || s.mealReminders || s.restAlerts) await syncReminders(s.mealReminders || s.restAlerts);
+    }
+    pushRefreshed();
+  } catch {
+    /* offline or server down */
+  }
 }
 
 /** On app open: re-register at most once a day (keeps time zone and a rotated subscription current). */

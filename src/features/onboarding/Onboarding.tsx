@@ -1,9 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CloudDownload, Dumbbell, Loader2 } from 'lucide-react';
+import { CloudDownload, CloudOff, Dumbbell, Loader2 } from 'lucide-react';
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { BottomSheet } from '../../components/Sheet';
 import { toast } from '../../components/Feedback';
+import { cloudSignedIn } from '../../hooks/useReminders';
 import { syncConfigured } from '../../services/syncEnv';
+import { useSyncStatus } from '../../services/syncStatus';
 import { useNavigate } from 'react-router-dom';
 import { Field, NumberInput, SegmentedControl } from '../../components/Controls';
 import { db } from '../../db/db';
@@ -26,55 +28,62 @@ export const ACTIVITY_LABELS: Record<Activity, { label: string; sub: string }> =
 // Loaded only when someone taps "Sign in" (keeps the Supabase library out of the normal start-up path).
 const SignInForm = lazy(() => import('../settings/CloudSync').then((m) => ({ default: m.SignInForm })));
 
-/**
- * "Already use Forge?" Sign in instead of onboarding: the account's profile and settings download first
- * (the cloud copy wins on first sign-in), so this device never creates a default profile that could
- * overwrite real data. A brand-new account simply continues with onboarding.
- */
+/** "Already use Forge?" Sign in instead of filling in the form. What happens next is decided by useRestore. */
 function RestoreFromCloud() {
-  const nav = useNavigate();
   const [open, setOpen] = useState(false);
-  const [restoring, setRestoring] = useState(false);
-  const onboarded = useLiveQuery(() => db.settings.get('onboarded').then((r) => !!r?.value), []);
-  useEffect(() => {
-    if (restoring && onboarded) {
-      toast('Welcome back. Your data is restored.', 'success');
-      nav('/today', { replace: true });
-    }
-  }, [restoring, onboarded, nav]);
-
-  async function afterSignIn() {
-    setOpen(false);
-    setRestoring(true);
-    const { syncNow } = await import('../../services/syncClient');
-    await syncNow();
-    if (!(await db.settings.get('onboarded'))?.value) {
-      setRestoring(false);
-      toast('New account: set up your profile and it will sync from now on.', 'success');
-    }
-  }
-
   return (
     <>
-      <button
-        className="w-full min-h-[52px] rounded-btn border border-line bg-card font-semibold flex items-center justify-center gap-2"
-        onClick={() => setOpen(true)}
-        disabled={restoring}
-      >
-        {restoring ? <Loader2 size={18} className="animate-spin" /> : <CloudDownload size={18} />}
-        {restoring ? 'Restoring your data…' : 'Already use Forge? Sign in to restore'}
+      <button className="w-full min-h-[52px] rounded-btn border border-line bg-card font-semibold flex items-center justify-center gap-2" onClick={() => setOpen(true)}>
+        <CloudDownload size={18} /> Already use Forge? Sign in to restore
       </button>
       <BottomSheet open={open} onClose={() => setOpen(false)} title="Sign in">
         <Suspense fallback={<div className="py-8 flex justify-center"><Loader2 className="animate-spin" /></div>}>
-          <SignInForm onSignedIn={afterSignIn} />
+          <SignInForm onSignedIn={() => setOpen(false)} />
         </Suspense>
       </BottomSheet>
     </>
   );
 }
 
+/**
+ * Signed in on a phone that doesn't have the account's data yet: wait for the first download (the cloud copy wins)
+ * instead of showing the form, so nobody fills in a profile they already have. A new account continues to the form.
+ */
+function useRestore(finishing: boolean) {
+  const nav = useNavigate();
+  const st = useSyncStatus();
+  const [skipped, setSkipped] = useState(false);
+  const local = useLiveQuery(async () => ({ synced: !!(await db.syncMeta.get('userId'))?.value, onboarded: !!(await db.settings.get('onboarded'))?.value }), []);
+  const signedIn = syncConfigured && (st.userId ? st.account !== 'choose' : !st.checked && cloudSignedIn());
+  const restored = signedIn && !!local?.synced && local.onboarded && !finishing;
+  useEffect(() => {
+    if (!restored) return;
+    toast('Welcome back. Your data is restored.', 'success');
+    nav('/today', { replace: true });
+  }, [restored, nav]);
+  return { signedIn, waiting: restored || (signedIn && !skipped && !local?.synced), problem: st.state === 'error' || st.state === 'offline', skip: () => setSkipped(true) };
+}
+
+function Restoring({ problem, skip }: { problem: boolean; skip: () => void }) {
+  return (
+    <div className="min-h-full flex flex-col items-center justify-center text-center bg-bg px-8 py-24 gap-4">
+      {problem ? <CloudOff size={40} className="text-muted" /> : <Loader2 size={40} className="animate-spin text-primary" />}
+      <h1 className="text-[24px] font-extrabold">{problem ? "Couldn't load your data" : 'Getting your data…'}</h1>
+      <p className="text-muted text-[15px] max-w-[300px]">{problem ? 'Check your internet connection. Nothing is lost.' : 'This takes a few seconds the first time on a phone.'}</p>
+      {problem && (
+        <div className="w-full max-w-sm space-y-2 mt-2">
+          <button className="btn-primary" onClick={() => import('../../services/syncClient').then((m) => m.retry())}>Try again</button>
+          <button className="w-full min-h-[48px] font-semibold text-muted" onClick={skip}>Set up now, load my data later</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Onboarding() {
   const nav = useNavigate();
+  const [finishing, setFinishing] = useState(false);
+  const restore = useRestore(finishing);
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
   const [sex, setSex] = useState<Sex | null>(null);
@@ -106,6 +115,7 @@ export default function Onboarding() {
   );
 
   async function finish(skip = false) {
+    setFinishing(true);
     const t = targets ?? { calories: 2200, protein: 150, carbs: 220, fat: 70 };
     const calories = override.calories ?? t.calories;
     const protein = override.protein ?? t.protein;
@@ -140,6 +150,7 @@ export default function Onboarding() {
   }
 
   const wU = units === 'metric' ? 'kg' : 'lb';
+  if (restore.waiting && !finishing) return <Restoring problem={restore.problem} skip={restore.skip} />;
 
   return (
     <div className="min-h-full flex flex-col bg-bg">
@@ -162,7 +173,7 @@ export default function Onboarding() {
       </div>
 
       <div className="flex-1 px-5 pt-6 pb-8 max-w-md w-full mx-auto space-y-5">
-        {step === 0 && syncConfigured && <RestoreFromCloud />}
+        {step === 0 && syncConfigured && !restore.signedIn && <RestoreFromCloud />}
         {step === 0 && (
           <>
             <div>

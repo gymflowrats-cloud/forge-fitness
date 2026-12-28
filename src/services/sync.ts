@@ -2,6 +2,7 @@
 // Push: drain syncOutbox → upsert rows into forge_records (last write wins by updated_at).
 // Pull: fetch rows changed on the server since lastPulledAt → apply those newer than the local copy.
 import Dexie from 'dexie';
+import { claim } from '../db/accounts';
 import { db } from '../db/db';
 import {
   KEY_FIELD, SYNC_TABLES, isSyncable, suppressTransaction, syncWritesSettled, toLocalKey, tombstoneId, type SyncTable,
@@ -200,6 +201,7 @@ export async function pullChanges(
  * are never uploaded. The account is remembered only after this succeeds, so an interrupted first sync starts over.
  */
 export async function syncOnce(backend: SyncBackend, userId: string): Promise<{ pushed: number; pulled: number }> {
+  await claim(userId); // throws if this database is someone else's, before anything is sent or changed
   let pulled = 0;
   if ((await getMeta<string>('userId')) !== userId) {
     await syncWritesSettled();

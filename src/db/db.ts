@@ -5,6 +5,19 @@ import type {
   Food, FoodLog, MealCombo, Water, BodyWeight, Measurement, Photo, CoachMessage, Setting, WearableDay,
 } from './types';
 
+/** The original database name. Other accounts on the phone use names starting with it (see accounts.ts). */
+export const DEFAULT_DB = 'forge';
+export const ACTIVE_KEY = 'forge.activeDb';
+
+/** The database this phone should be using now. */
+export function activeDbName(): string {
+  try {
+    return localStorage.getItem(ACTIVE_KEY) || DEFAULT_DB;
+  } catch {
+    return DEFAULT_DB;
+  }
+}
+
 export class ForgeDB extends Dexie {
   profile!: Table<Profile, string>;
   exercises!: Table<Exercise, string>;
@@ -27,8 +40,8 @@ export class ForgeDB extends Dexie {
   syncTombstones!: Table<Tombstone, string>;
   syncMeta!: Table<SyncMetaRow, string>;
 
-  constructor() {
-    super('forge');
+  constructor(name: string = DEFAULT_DB) {
+    super(name);
     // Schema history. Never edit a released version; add a new version() with an upgrade() instead.
     this.version(1).stores({
       profile: 'id',
@@ -119,7 +132,7 @@ export function onLocalChange(fn: () => void) {
   return () => changeListeners.delete(fn);
 }
 
-export const db = new ForgeDB();
+export const db = new ForgeDB(activeDbName());
 
 export const ALL_TABLES = [
   'profile', 'exercises', 'templates', 'weekSchedule', 'workoutSessions', 'sessionExercises', 'sets',

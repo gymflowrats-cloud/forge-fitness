@@ -18,6 +18,12 @@ Optional. Without these settings the app builds and works exactly as before, off
   Rows the app creates automatically (exercise library, empty weekday slots) are never uploaded unless you change them.
   On a fresh device, onboarding offers **"Already use Forge? Sign in to restore"**, which skips creating a profile.
 
+- **One local database per account** (`src/db/accounts.ts`). Each database records its owner, and syncing refuses to run
+  for anyone else, so two people on one phone never mix. The original database (`forge`) belongs to whoever synced it.
+  Signing in opens that person's database (the app reloads); if the phone has data without an account, Forge asks whether
+  to add it or keep it separate, and uploads nothing until that's answered. Signing out keeps the database on the phone,
+  closed, with unsent changes still queued. A session that expires by itself leaves the database open.
+
 - **Today's automatic workout** (made from the weekly schedule) stays on the device until you change something in it;
   then the whole workout uploads. If another device's workout for that day arrives first, the untouched one is dropped.
 

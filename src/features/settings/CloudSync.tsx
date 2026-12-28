@@ -4,7 +4,10 @@ import { Field, SegmentedControl } from '../../components/Controls';
 import { AlertRow, toast } from '../../components/Feedback';
 import { BackHeader, Page } from '../../components/Layout';
 import { MorphButton } from '../../components/MorphButton';
-import { signIn, signOut, signUp, startSync, syncConfigured, syncNow, useSyncStatus } from '../../services/syncClient';
+import { ConfirmSheet } from '../../components/Sheet';
+import { signIn, signOut, signUp, startSync, syncNow } from '../../services/syncClient';
+import { syncConfigured } from '../../services/syncEnv';
+import { useSyncStatus } from '../../services/syncStatus';
 
 const LIME = 'bg-[linear-gradient(135deg,#F1FFC4_0%,#D9FA79_45%,#B4E43A_100%)] text-[#11180A] text-[17px] shadow-[0_14px_32px_-10px_rgb(200_246_70/0.75)]';
 
@@ -36,7 +39,7 @@ export function SignInForm({ onSignedIn, startMode = 'in' }: { onSignedIn?: () =
         return;
       }
       setPassword('');
-      toast('Signed in. Syncing your data…', 'success');
+      if (useSyncStatus.getState().account === 'ready') toast('Signed in. Syncing your data…', 'success');
       onSignedIn?.();
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -61,6 +64,7 @@ export function SignInForm({ onSignedIn, startMode = 'in' }: { onSignedIn?: () =
 export default function CloudSync() {
   const st = useSyncStatus();
   const [, tick] = useState(0);
+  const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     void startSync();
     const t = setInterval(() => tick((n) => n + 1), 30_000); // keep "x min ago" fresh
@@ -115,13 +119,23 @@ export default function CloudSync() {
             </MorphButton>
             <button
               className="w-full min-h-[52px] rounded-full bg-white/[0.06] border border-line font-semibold flex items-center justify-center gap-2"
-              onClick={async () => {
-                await signOut();
-                toast('Signed out. Your data stays on this phone.');
-              }}
+              onClick={() => setLeaving(true)}
             >
               <LogOut size={18} /> Sign out
             </button>
+            <ConfirmSheet
+              open={leaving}
+              onClose={() => setLeaving(false)}
+              title="Sign out on this phone?"
+              message={
+                <>
+                  Your data won't show here until you sign in again, which needs internet. Nothing is deleted.
+                  {st.pending > 0 && <b className="block mt-2 text-ink">{st.pending} {st.pending === 1 ? "change hasn't" : "changes haven't"} uploaded yet. If that can't finish now, {st.pending === 1 ? 'it stays' : 'they stay'} on this phone and will upload next time you sign in here.</b>}
+                </>
+              }
+              confirmLabel="Sign out"
+              onConfirm={() => signOut().catch((e) => toast(`Couldn't sign out: ${(e as Error).message}`, 'error'))}
+            />
           </>
         ) : (
           <div className="card p-4">
@@ -130,7 +144,7 @@ export default function CloudSync() {
         )}
 
         <div className="text-[12px] text-muted space-y-1.5 px-1">
-          <p>Forge works fully offline; sync runs in the background when you're online. Your existing data uploads the first time you sign in on this phone.</p>
+          <p>Forge works fully offline; sync runs in the background when you're online. Each account has its own separate data on this phone.</p>
           <p>If the same item is changed on two devices, the most recent change wins. Photos and secrets (like your Gemini key) stay on this phone.</p>
         </div>
       </div>

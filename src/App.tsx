@@ -1,11 +1,13 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { Toaster } from './components/Feedback';
+import { Toaster, toast } from './components/Feedback';
 import { CelebrationLayer } from './components/Celebrate';
 import { TabBar } from './components/Layout';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { AccountChoice } from './components/AccountChoice';
+import { takeNotice } from './db/accounts';
 import { db } from './db/db';
 import { initDb } from './db/init';
 import { getSettings, justOnboarded } from './db/settings';
@@ -14,7 +16,7 @@ import { useSettings } from './hooks/useData';
 import { useToday } from './hooks/useToday';
 import { setLook, setTheme, type Palette } from './lib/theme';
 import { autoSync } from './services/googleHealth';
-import { refreshRemindersOnOpen, watchRestAlerts } from './services/push';
+import { refreshRemindersOnOpen, replaceRemindersAfterSwitch, watchRestAlerts } from './services/push';
 import { useRestTimer } from './features/today/restTimer';
 const Onboarding = lazy(() => import('./features/onboarding/Onboarding'));
 import Today from './features/today/Today';
@@ -69,7 +71,9 @@ function Shell({ onboarded }: { onboarded: boolean }) {
   useEffect(() => {
     // Cloud sync (only in builds with Supabase settings): restore session and auto-sync in the background.
     if (syncConfigured) import('./services/syncClient').then((m) => m.startSync()).catch(() => {});
-    refreshRemindersOnOpen();
+    void replaceRemindersAfterSwitch().then(refreshRemindersOnOpen);
+    const notice = takeNotice();
+    if (notice) toast(notice, 'success');
     // Load every screen's code in the background so the first visit to a tab never flashes blank.
     const t = setTimeout(() => {
       [
@@ -143,6 +147,7 @@ function Shell({ onboarded }: { onboarded: boolean }) {
       {!hideTabs && <TabBar />}
       <Toaster />
       <UpdatePrompt />
+      <AccountChoice />
       <CelebrationLayer />
       {isOnboarded && <AchievementWatcher />}
     </>
