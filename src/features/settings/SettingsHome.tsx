@@ -1,6 +1,8 @@
 import { BellRing, ChevronRight, Cloud, CalendarDays, Database, Dumbbell, HeartPulse, Library, Palette, Sparkles, User, Wrench, AlertTriangle } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Download, EllipsisVertical, Share, SquarePlus } from 'lucide-react';
+import { toast } from '../../components/Feedback';
+import { checkForUpdate } from '../../components/UpdatePrompt';
+import { Download, EllipsisVertical, RefreshCw, Share, SquarePlus } from 'lucide-react';
 import { BottomSheet } from '../../components/Sheet';
 import { platform, promptInstall, useInstall } from '../../lib/install';
 import { isStandalone } from '../../services/push';
@@ -80,6 +82,30 @@ function InstallCard() {
   );
 }
 
+function VersionRow() {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      className="w-full card px-4 py-3 min-h-[64px] flex items-center gap-3 text-left active:bg-track"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        const r = await checkForUpdate();
+        setBusy(false);
+        if (r === 'latest') toast('You have the latest version', 'success');
+        else if (r === 'offline') toast("Couldn't check. Are you online?", 'error');
+        else toast('Update found. Tap Update at the top.', 'success');
+      }}
+    >
+      <RefreshCw size={20} className={`text-muted shrink-0 ${busy ? 'animate-spin' : ''}`} />
+      <div className="flex-1 min-w-0">
+        <div className="font-bold">{busy ? 'Checking…' : 'Check for updates'}</div>
+        <div className="text-[13px] text-muted">Version {__APP_VERSION__}</div>
+      </div>
+    </button>
+  );
+}
+
 export default function SettingsHome() {
   const p = useProfile();
   const s = useSettings();
@@ -115,6 +141,7 @@ export default function SettingsHome() {
           <Row to="/settings/developer" icon={<Wrench size={20} />} title="Developer" sub="Sample data" />
           <Row to="/settings/reset" icon={<AlertTriangle size={20} />} title="Reset all data" />
         </div>
+        <VersionRow />
         <p className="text-center text-xs text-muted pt-2 flex items-center justify-center gap-1.5">
           <Dumbbell size={14} /> Forge · {cloudSignedIn() ? 'synced with your account' : 'data stays on this device'}
         </p>

@@ -1,4 +1,5 @@
 /// <reference types="vitest" />
+import { execSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -7,8 +8,19 @@ import { VitePWA } from 'vite-plugin-pwa';
 // Vercel / Cloudflare Pages / local use "/".
 const base = process.env.BASE_PATH || '/';
 
+// Shown in Settings, so anyone can tell which version their phone has.
+const commit = (() => {
+  try {
+    return execSync('git rev-parse --short=7 HEAD').toString().trim();
+  } catch {
+    return 'local';
+  }
+})();
+const version = `${new Date().toISOString().slice(0, 10)} · ${commit}`;
+
 export default defineConfig({
   base,
+  define: { __APP_VERSION__: JSON.stringify(version) },
   plugins: [
     react(),
     VitePWA({

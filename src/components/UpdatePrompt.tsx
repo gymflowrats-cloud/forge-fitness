@@ -3,7 +3,23 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 
-const CHECK_EVERY = 60 * 60 * 1000;
+const CHECK_EVERY = 60 * 1000;
+const SHOW = 'forge:show-update';
+let found = false; // an update was offered and not taken yet
+
+/** For the button in Settings. 'ready' also brings back the card if it was dismissed. */
+export async function checkForUpdate(): Promise<'ready' | 'latest' | 'offline'> {
+  const r = await navigator.serviceWorker?.getRegistration();
+  if (!r) return 'latest'; // not installed as an app (e.g. local development): every load is current
+  try {
+    await r.update();
+  } catch {
+    if (!r.waiting) return 'offline';
+  }
+  if (!r.waiting && !r.installing && !found) return 'latest';
+  window.dispatchEvent(new Event(SHOW));
+  return 'ready';
+}
 
 /** "Update ready" card. The new version waits until you tap Update, or until Forge is next fully closed. */
 export function UpdatePrompt() {
@@ -14,7 +30,12 @@ export function UpdatePrompt() {
   const { needRefresh: [ready], updateServiceWorker } = useRegisterSW({
     onRegisteredSW: (_url, r) => { reg.current = r; },
   });
-  // Installed apps are resumed far more often than reloaded, so look for updates on resume too.
+  useEffect(() => {
+    const show = () => setHidden(false);
+    window.addEventListener(SHOW, show);
+    return () => window.removeEventListener(SHOW, show);
+  }, []);
+  // "Closing" an installed app usually only pauses it, so look for updates each time it comes back too.
   useEffect(() => {
     const check = () => {
       if (document.visibilityState !== 'visible' || Date.now() - last.current < CHECK_EVERY) return;
@@ -24,6 +45,15 @@ export function UpdatePrompt() {
     document.addEventListener('visibilitychange', check);
     return () => document.removeEventListener('visibilitychange', check);
   }, []);
+  if (ready) found = true;
+  const update = async () => {
+    setBusy(true);
+    const r = await navigator.serviceWorker.getRegistration().catch(() => undefined);
+    // Nothing waiting means the new version is already active (e.g. on a first visit): a reload is all it needs.
+    if (!r?.waiting) return location.reload();
+    void updateServiceWorker(true); // reloads once the new version takes over
+    setTimeout(() => location.reload(), 4000); // in case the browser never reports that
+  };
   if (!ready || hidden) return null;
   return createPortal(
     <div role="status" className="fixed inset-x-0 z-[55] px-3 animate-fade-in" style={{ top: 'max(env(safe-area-inset-top), 12px)' }}>
@@ -33,7 +63,7 @@ export function UpdatePrompt() {
           <div className="font-extrabold leading-tight">Update ready</div>
           <div className="text-[13px] text-muted">Your data stays as it is</div>
         </div>
-        <button className="btn-secondary !min-h-[44px]" disabled={busy} onClick={() => { setBusy(true); updateServiceWorker(true); }}>
+        <button className="btn-secondary !min-h-[44px]" disabled={busy} onClick={update}>
           {busy ? 'Updating…' : 'Update'}
         </button>
         <button aria-label="Later" className="btn-ghost text-muted" onClick={() => setHidden(true)}><X size={20} /></button>
