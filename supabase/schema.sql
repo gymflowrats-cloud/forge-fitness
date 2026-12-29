@@ -49,6 +49,25 @@ create policy "owner can insert" on public.forge_records for insert to authentic
 create policy "owner can update" on public.forge_records for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "owner can delete" on public.forge_records for delete to authenticated using (user_id = auth.uid());
 
+-- Lets a signed-in person delete their own account (Settings → Cloud sync → Delete account).
+-- It takes no input and only ever deletes the caller; their forge_records go with it (on delete cascade).
+create or replace function public.delete_my_account()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Not signed in';
+  end if;
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;
+
 -- ---------------------------------------------------------------------------------------------
 -- Read-only viewer account (optional). Fill in BOTH placeholders, then remove the leading "-- "
 -- from the three lines below and run just this part.

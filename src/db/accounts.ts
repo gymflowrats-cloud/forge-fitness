@@ -105,10 +105,10 @@ export async function switchTo(name: string, notice?: string): Promise<void> {
 }
 
 /** Delete the open database for good. Other accounts on this phone are left alone. */
-export async function resetThisDatabase(): Promise<void> {
+export async function resetThisDatabase(notice = 'Your data was deleted from this phone'): Promise<void> {
   await db.delete();
   localStorage.clear(); // also signs this phone out
-  await switchTo(await signedOutDatabase(), 'Your data was deleted from this phone');
+  await switchTo(await signedOutDatabase(), notice);
 }
 
 /** A message left for after the reload. */

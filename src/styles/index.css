@@ -180,6 +180,7 @@ html[data-palette='volt'] .btn-primary {
   color: rgb(var(--c-accent-ink));
   box-shadow: 0 10px 28px -8px rgb(200 246 70 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.5);
 }
+html .btn-primary.btn-danger, html[data-palette='volt'] .btn-primary.btn-danger { background: rgb(var(--c-danger)); color: #fff; box-shadow: none; }
 html[data-palette='volt'] .btn-secondary { background: rgb(255 255 255 / 0.07); border: 1px solid rgb(255 255 255 / 0.07); }
 html[data-palette='volt'] .input { background: rgb(255 255 255 / 0.05); border-color: rgb(255 255 255 / 0.09); }
 html[data-palette='volt'] .h-title { background: linear-gradient(180deg, #ffffff, #c9d1c4); -webkit-background-clip: text; background-clip: text; color: transparent; }

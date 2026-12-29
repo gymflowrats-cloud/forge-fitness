@@ -1,8 +1,10 @@
 // Supabase side of cloud sync: auth, the forge_records adapter, status for the UI, and auto-sync scheduling.
 // Loaded lazily (only when VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY were set at build time).
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { claim, createFor, databaseOf, isEmpty, ownerOf, signedOutDatabase, switchTo, userData } from '../db/accounts';
+import { createClient, isAuthError, type SupabaseClient } from '@supabase/supabase-js';
+import { claim, createFor, databaseOf, isEmpty, ownerOf, resetThisDatabase, signedOutDatabase, switchTo, userData } from '../db/accounts';
+import { toast } from '../components/Feedback';
 import { activeDbName, db, onLocalChange } from '../db/db';
+import { GOOGLE_PENDING, takeAuthReturn } from './authReturn';
 import { getMeta, pendingCount, syncOnce, type RemoteRow, type SyncBackend } from './sync';
 import { syncConfigured } from './syncEnv';
 import { useSyncStatus } from './syncStatus';
@@ -14,7 +16,7 @@ const SESSION_KEY = 'forge.supabaseAuth';
 let client: SupabaseClient | null = null;
 function sb(): SupabaseClient {
   if (!syncConfigured) throw new Error('Cloud sync is not configured in this build.');
-  client ??= createClient(URL!, ANON!, { auth: { persistSession: true, autoRefreshToken: true, storageKey: SESSION_KEY } });
+  client ??= createClient(URL!, ANON!, { auth: { persistSession: true, autoRefreshToken: true, storageKey: SESSION_KEY, detectSessionInUrl: false } });
   return client;
 }
 
@@ -112,6 +114,11 @@ let started = false;
 export async function startSync() {
   if (!syncConfigured || started) return;
   started = true;
+  try {
+    await finishGoogle();
+  } catch (e) {
+    toast((e as Error).message, 'error');
+  }
   const { data } = await sb().auth.getSession();
   await applySession(data.session?.user ?? null);
   set({ checked: true });
@@ -189,18 +196,120 @@ export async function cancelSignIn() {
 }
 
 // ---- Auth ----
+const homeUrl = () => window.location.origin + import.meta.env.BASE_URL;
+
+const MESSAGES: Record<string, string> = {
+  invalid_credentials: 'Wrong email or password.',
+  user_already_exists: 'There is already an account with this email. Sign in instead.',
+  email_exists: 'There is already an account with this email. Sign in instead.',
+  otp_expired: 'That code is wrong or has expired. Check it, or ask for a new one.',
+  same_password: 'That is already your password. Choose a different one.',
+  weak_password: 'That password is too easy to guess. Choose a longer one.',
+  over_email_send_rate_limit: 'Too many emails in a short time. Wait a few minutes and try again.',
+  over_request_rate_limit: 'Too many tries. Wait a few minutes and try again.',
+  email_address_not_authorized: "Forge can't send email to this address yet.",
+  email_address_invalid: "That email address doesn't look right.",
+};
+function check(error: unknown) {
+  if (!error) return;
+  if (isAuthError(error)) {
+    if (error.name === 'AuthRetryableFetchError') throw new Error("Couldn't connect. Check your internet and try again.");
+    throw new Error((error.code && MESSAGES[error.code]) || error.message);
+  }
+  throw new Error((error as Error).message);
+}
+
 export async function signUp(email: string, password: string): Promise<'signed_in' | 'confirm_email'> {
-  const { data, error } = await sb().auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + import.meta.env.BASE_URL } });
-  if (error) throw new Error(error.message);
+  const { data, error } = await sb().auth.signUp({ email, password, options: { emailRedirectTo: homeUrl() } });
+  check(error);
   if (!data.session) return 'confirm_email';
   await applySession(data.session.user);
   return 'signed_in';
 }
 
-export async function signIn(email: string, password: string) {
-  const { data, error } = await sb().auth.signInWithPassword({ email, password });
-  if (error) throw new Error(error.message);
+/** Finish creating an account with the code from the email. */
+export async function confirmSignUp(email: string, code: string) {
+  const { data, error } = await sb().auth.verifyOtp({ email, token: code, type: 'signup' });
+  check(error);
   await applySession(data.user);
+}
+export async function resendSignUpCode(email: string) {
+  const { error } = await sb().auth.resend({ type: 'signup', email, options: { emailRedirectTo: homeUrl() } });
+  check(error);
+}
+
+export async function signIn(email: string, password: string): Promise<'signed_in' | 'confirm_email'> {
+  const { data, error } = await sb().auth.signInWithPassword({ email, password });
+  if (error?.code === 'email_not_confirmed') return 'confirm_email';
+  check(error);
+  await applySession(data.user);
+  return 'signed_in';
+}
+
+// ---- Google ----
+let google: Promise<boolean> | null = null;
+/** Whether Google sign-in is switched on in Supabase. The button stays hidden until it is. */
+export function googleAvailable(): Promise<boolean> {
+  google ??= fetch(`${URL}/auth/v1/settings`, { headers: { apikey: ANON! } })
+    .then(async (r) => (r.ok ? !!(await r.json()).external?.google : Promise.reject(new Error(String(r.status)))))
+    .catch(() => {
+      google = null; // offline: ask again next time
+      return false;
+    });
+  return google;
+}
+
+/** A separate client for the trip to Google: it uses PKCE, so a sign-in only completes on the phone that started it. */
+const googleClient = () =>
+  createClient(URL!, ANON!, { auth: { flowType: 'pkce', storageKey: 'forge.googleAuth', detectSessionInUrl: false, autoRefreshToken: false } });
+
+/** Leaves the app for Google; finishGoogle picks up when it comes back. */
+export async function signInWithGoogle() {
+  if (!navigator.onLine) throw new Error("Couldn't connect. Check your internet and try again.");
+  const { data, error } = await googleClient().auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: homeUrl(), skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } },
+  });
+  check(error);
+  localStorage.setItem(GOOGLE_PENDING, '1');
+  location.assign(data.url!);
+}
+
+async function finishGoogle() {
+  const back = takeAuthReturn('google');
+  if (!back) return;
+  try {
+    const { data, error } = await googleClient().auth.exchangeCodeForSession(back.code);
+    check(error);
+    const { access_token, refresh_token } = data.session!;
+    check((await sb().auth.setSession({ access_token, refresh_token })).error);
+  } finally {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('forge.googleAuth')) localStorage.removeItem(k);
+  }
+}
+
+// ---- Forgotten or changed password ----
+// Uses its own client that remembers nothing, so resetting never changes who is signed in until it has worked.
+let reset: SupabaseClient | null = null;
+const resetClient = () => (reset ??= createClient(URL!, ANON!, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'forge.reset' } }));
+
+export async function sendResetCode(email: string) {
+  check((await resetClient().auth.resetPasswordForEmail(email, { redirectTo: homeUrl() })).error);
+}
+export async function verifyResetCode(email: string, code: string) {
+  check((await resetClient().auth.verifyOtp({ email, token: code, type: 'recovery' })).error);
+}
+/** From the link in the email. Returns whose password it is. */
+export async function openResetLink(accessToken: string, refreshToken: string): Promise<string> {
+  const { data, error } = await resetClient().auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+  check(error);
+  return data.user?.email ?? '';
+}
+/** Supabase signs every other phone out when the password changes; their data stays on them. */
+export async function saveNewPassword(password: string) {
+  check((await resetClient().auth.updateUser({ password })).error);
+  await atMost(3000, resetClient().auth.signOut({ scope: 'local' }));
+  reset = null;
 }
 
 const atMost = (ms: number, p: Promise<unknown>) => Promise.race([p.catch(() => {}), new Promise((r) => setTimeout(r, ms))]);
@@ -218,4 +327,21 @@ export async function signOut() {
   const next = await signedOutDatabase();
   await endSession();
   await switchTo(next, 'Signed out');
+}
+
+/** Delete the account and everything stored online, then this phone's copy. Needs internet. */
+export async function deleteAccount() {
+  if (!navigator.onLine) throw new Error('You need to be online to delete your account.');
+  if (useSyncStatus.getState().account !== 'ready') throw new Error('Sign in first.');
+  clearTimeout(debounceTimer);
+  await running;
+  const { error } = await sb().rpc('delete_my_account');
+  if (error?.code === 'PGRST202') throw new Error("Deleting accounts isn't set up on the server yet.");
+  check(error);
+  await endSession();
+  try {
+    await resetThisDatabase('Your account was deleted');
+  } catch {
+    throw new Error("Your account is deleted, but this phone's copy isn't. Use Settings → Reset all data to remove it.");
+  }
 }

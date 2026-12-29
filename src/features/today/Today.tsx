@@ -439,7 +439,7 @@ export default function Today() {
           <button className="btn-primary" onClick={async () => { await switchTemplate(session!.id, switchTo!.id, true); setSwitchTo(null); }}>
             Switch and keep logged sets
           </button>
-          <button className="btn-primary !bg-danger" onClick={async () => { await switchTemplate(session!.id, switchTo!.id, false); setSwitchTo(null); }}>
+          <button className="btn-primary btn-danger" onClick={async () => { await switchTemplate(session!.id, switchTo!.id, false); setSwitchTo(null); }}>
             Switch and discard
           </button>
           <button className="w-full min-h-[44px] font-semibold text-muted" onClick={() => setSwitchTo(null)}>Cancel</button>

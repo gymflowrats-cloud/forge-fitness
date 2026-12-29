@@ -16,7 +16,7 @@ Optional. Without these settings the app builds and works exactly as before, off
   that exists in both places, so a fresh phone's default profile or empty weekly schedule can never overwrite real
   data. Then only records the cloud doesn't have yet (for example workouts logged before signing in) are uploaded.
   Rows the app creates automatically (exercise library, empty weekday slots) are never uploaded unless you change them.
-  On a fresh device, onboarding offers **"Already use Forge? Sign in to restore"**, which skips creating a profile.
+  On a fresh device, onboarding offers sign-in first, and an existing account skips creating a profile.
 
 - **One local database per account** (`src/db/accounts.ts`). Each database records its owner, and syncing refuses to run
   for anyone else, so two people on one phone never mix. The original database (`forge`) belongs to whoever synced it.
@@ -50,8 +50,7 @@ Never synced: photos (profile and check-in pictures stay on each phone; their id
    The read-only viewer policy at the bottom is commented out; fill in its two placeholders and run it separately when ready.
 3. **Auth URLs**: Authentication → URL Configuration → Site URL `https://gymflowrats-cloud.github.io/forge-fitness/`,
    and add the same URL under Redirect URLs (plus `http://localhost:5173/` for local testing).
-4. **Email confirmation**: leave "Confirm email" on unless you have already created every account you need
-   (the viewer policy trusts the email address in the sign-in token).
+4. **Accounts**: see [Accounts setup](#accounts-setup) below for emails, email confirmation and Google.
 5. **App settings** (Dashboard → Project Settings → API): copy the Project URL and the anon / publishable key.
    - **Deployed site**: GitHub repo → Settings → Secrets and variables → Actions → **Variables** tab →
      add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, then push to `main` (or re-run the deploy workflow).
@@ -64,6 +63,31 @@ Never synced: photos (profile and check-in pictures stay on each phone; their id
    `service_role` key in the app, the repo, or GitHub.
 6. **Sign in**: Settings → Cloud sync → Create account / Sign in. Existing data uploads automatically.
    Check Dashboard → Table Editor → `forge_records`.
+
+## Accounts setup
+
+Order matters: finish email (1–4) before Google (5).
+
+1. **Delete account**: run the `delete_my_account` part of [`schema.sql`](schema.sql) in the SQL Editor (running the whole file
+   again is also safe).
+2. **Email sending**: Supabase's built-in email sends 2 an hour, only to the project's team members. Add your own under
+   Authentication → Emails → SMTP Settings. A Gmail account works without owning a domain:
+   turn on 2-Step Verification, create an app password (myaccount.google.com/apppasswords), then use host `smtp.gmail.com`,
+   port `465`, username and sender = the Gmail address, password = the app password. Never put it in this repo.
+3. **Email templates** (Authentication → Emails → Templates). Forge asks for a code, because on iPhone a link opens Safari
+   and not the installed app. Links still work if the templates aren't changed.
+   - *Confirm sign up*: `<h2>Welcome to Forge</h2><p>Your code is:</p><h1>{{ .Token }}</h1>`
+   - *Reset password*: `<h2>Forge password reset</h2><p>Your code is:</p><h1>{{ .Token }}</h1><p>Didn't ask for this? Ignore this email.</p>`
+4. **Turn on "Confirm email"** (Authentication → Sign In / Providers → Email). Needed before Google and before anyone else joins:
+   Google sign-in joins the account with the same email, so nobody may own an address they haven't proved is theirs.
+5. **Google**: in Google Cloud, make a separate project from the Fitbit one. Set the audience to External and publish it (only the
+   basic email/profile/openid scopes, so no review). Create an OAuth client of type *Web application* with JavaScript origin
+   `https://gymflowrats-cloud.github.io` and redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`. Paste its client
+   ID and secret into Supabase → Authentication → Sign In / Providers → Google and enable it. The button appears in Forge by itself.
+
+How it behaves: changing a password signs other devices out but leaves their data on them. A reset link opened in a browser changes the
+password without signing that browser in. Deleting an account removes it, its records, and the copy on that phone; copies on other
+phones stay until removed there.
 
 ## Checking it
 

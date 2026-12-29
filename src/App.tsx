@@ -7,6 +7,7 @@ import { TabBar } from './components/Layout';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AccountChoice } from './components/AccountChoice';
+import { AuthReturn } from './components/AuthReturn';
 import { takeNotice } from './db/accounts';
 import { db } from './db/db';
 import { initDb } from './db/init';
@@ -29,6 +30,7 @@ const WeeklyRecap = lazy(() => import('./features/recap/WeeklyRecap'));
 const History = lazy(() => import('./features/history/History'));
 const RemindersSettings = lazy(() => import('./features/settings/RemindersSettings'));
 const CloudSync = lazy(() => import('./features/settings/CloudSync'));
+const DeleteAccount = lazy(() => import('./features/settings/DeleteAccount'));
 import { syncConfigured } from './services/syncEnv';
 import { AchievementWatcher } from './features/achievements/AchievementWatcher';
 import SettingsHome from './features/settings/SettingsHome';
@@ -139,6 +141,7 @@ function Shell({ onboarded }: { onboarded: boolean }) {
         <Route path="/settings/health" element={<HealthSettings />} />
         <Route path="/settings/reminders" element={<RemindersSettings />} />
         <Route path="/settings/sync" element={<CloudSync />} />
+        <Route path="/settings/delete-account" element={<DeleteAccount />} />
         <Route path="/settings/reset" element={<ResetData />} />
         <Route path="*" element={<Navigate to="/today" replace />} />
       </Routes>
@@ -148,6 +151,7 @@ function Shell({ onboarded }: { onboarded: boolean }) {
       <Toaster />
       <UpdatePrompt />
       <AccountChoice />
+      <AuthReturn />
       <CelebrationLayer />
       {isOnboarded && <AchievementWatcher />}
     </>

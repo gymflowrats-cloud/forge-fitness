@@ -109,7 +109,7 @@ export function ConfirmSheet({
     <BottomSheet open={open} onClose={onClose} title={title}>
       {message && <div className="text-muted text-[15px] mb-5">{message}</div>}
       <button
-        className={`btn-primary ${danger ? '!bg-danger' : ''}`}
+        className={`btn-primary ${danger ? 'btn-danger' : ''}`}
         onClick={() => {
           onConfirm();
           onClose();

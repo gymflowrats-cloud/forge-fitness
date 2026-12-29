@@ -1,15 +1,14 @@
-import { Cloud, CloudOff, LogOut, RefreshCw } from 'lucide-react';
+import { Cloud, CloudOff, KeyRound, LogOut, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Field, SegmentedControl } from '../../components/Controls';
+import { Link } from 'react-router-dom';
 import { AlertRow, toast } from '../../components/Feedback';
 import { BackHeader, Page } from '../../components/Layout';
 import { MorphButton } from '../../components/MorphButton';
-import { ConfirmSheet } from '../../components/Sheet';
-import { signIn, signOut, signUp, startSync, syncNow } from '../../services/syncClient';
+import { BottomSheet, ConfirmSheet } from '../../components/Sheet';
+import { signOut, startSync, syncNow } from '../../services/syncClient';
 import { syncConfigured } from '../../services/syncEnv';
 import { useSyncStatus } from '../../services/syncStatus';
-
-const LIME = 'bg-[linear-gradient(135deg,#F1FFC4_0%,#D9FA79_45%,#B4E43A_100%)] text-[#11180A] text-[17px] shadow-[0_14px_32px_-10px_rgb(200_246_70/0.75)]';
+import { LIME, ResetPassword, SignInForm } from '../account/SignInForm';
 
 function ago(iso: string | null) {
   if (!iso) return 'never';
@@ -20,51 +19,11 @@ function ago(iso: string | null) {
   return new Date(iso).toLocaleString();
 }
 
-/** Email + password sign in / create account. Used on Settings → Cloud sync and on onboarding. */
-export function SignInForm({ onSignedIn, startMode = 'in' }: { onSignedIn?: () => void; startMode?: 'in' | 'up' }) {
-  const [mode, setMode] = useState<'in' | 'up'>(startMode);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-
-  async function submit() {
-    if (!email.trim() || password.length < 6) {
-      toast('Enter your email and a password of at least 6 characters', 'error');
-      throw new Error('invalid');
-    }
-    try {
-      if (mode === 'in') await signIn(email.trim(), password);
-      else if ((await signUp(email.trim(), password)) === 'confirm_email') {
-        toast('Check your email to confirm the account, then sign in.', 'success');
-        setMode('in');
-        return;
-      }
-      setPassword('');
-      if (useSyncStatus.getState().account === 'ready') toast('Signed in. Syncing your data…', 'success');
-      onSignedIn?.();
-    } catch (e) {
-      toast((e as Error).message, 'error');
-      throw e;
-    }
-  }
-
-  return (
-    <div className="space-y-3">
-      <SegmentedControl size="sm" options={[{ value: 'in', label: 'Sign in' }, { value: 'up', label: 'Create account' }]} value={mode} onChange={setMode} />
-      <Field label="Email">
-        <input className="input" type="email" autoComplete="email" autoCapitalize="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
-      </Field>
-      <Field label="Password">
-        <input className="input" type="password" autoComplete={mode === 'in' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" />
-      </Field>
-      <MorphButton height={56} className={LIME} onClick={submit}>{mode === 'in' ? 'Sign in' : 'Create account'}</MorphButton>
-    </div>
-  );
-}
-
 export default function CloudSync() {
   const st = useSyncStatus();
   const [, tick] = useState(0);
   const [leaving, setLeaving] = useState(false);
+  const [changing, setChanging] = useState(false);
   useEffect(() => {
     void startSync();
     const t = setInterval(() => tick((n) => n + 1), 30_000); // keep "x min ago" fresh
@@ -123,6 +82,15 @@ export default function CloudSync() {
             >
               <LogOut size={18} /> Sign out
             </button>
+            <button
+              className="w-full min-h-[52px] rounded-full bg-white/[0.06] border border-line font-semibold flex items-center justify-center gap-2"
+              onClick={() => setChanging(true)}
+            >
+              <KeyRound size={18} /> Change password
+            </button>
+            <BottomSheet open={changing} onClose={() => setChanging(false)} title="Change password">
+              <ResetPassword initialEmail={st.email ?? ''} fixedEmail onBack={() => setChanging(false)} onDone={() => setChanging(false)} />
+            </BottomSheet>
             <ConfirmSheet
               open={leaving}
               onClose={() => setLeaving(false)}
@@ -147,6 +115,7 @@ export default function CloudSync() {
           <p>Forge works fully offline; sync runs in the background when you're online. Each account has its own separate data on this phone.</p>
           <p>If the same item is changed on two devices, the most recent change wins. Photos and secrets (like your Gemini key) stay on this phone.</p>
         </div>
+        {signedIn && <Link to="/settings/delete-account" className="flex min-h-[48px] items-center justify-center font-semibold text-danger">Delete account</Link>}
       </div>
     </Page>
   );

@@ -19,7 +19,7 @@ export default function ResetData() {
           <input className="input" value={text} onChange={(e) => setText(e.target.value)} autoCapitalize="characters" />
         </label>
         <button
-          className="btn-primary !bg-danger"
+          className="btn-primary btn-danger"
           disabled={text !== 'DELETE'}
           onClick={async () => {
             try {

@@ -88,7 +88,7 @@ export default function Backup() {
               {mode === 'merge' ? 'Adds the backup to what is on this phone. Items with the same ID are updated from the backup.' : 'Deletes everything on this phone first, then restores the backup. Cannot be undone.'}
             </p>
             <button
-              className={`btn-primary ${mode === 'replace' ? '!bg-danger' : ''}`}
+              className={`btn-primary ${mode === 'replace' ? 'btn-danger' : ''}`}
               disabled={busy}
               onClick={async () => {
                 setBusy(true);

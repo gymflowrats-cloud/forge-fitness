@@ -1,9 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CloudDownload, CloudOff, Dumbbell, Loader2 } from 'lucide-react';
+import { CloudOff, Dumbbell, Loader2 } from 'lucide-react';
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { BottomSheet } from '../../components/Sheet';
 import { toast } from '../../components/Feedback';
 import { cloudSignedIn } from '../../hooks/useReminders';
+import { cameFromGoogle } from '../../services/authReturn';
 import { syncConfigured } from '../../services/syncEnv';
 import { useSyncStatus } from '../../services/syncStatus';
 import { useNavigate } from 'react-router-dom';
@@ -25,23 +26,33 @@ export const ACTIVITY_LABELS: Record<Activity, { label: string; sub: string }> =
   very_active: { label: 'Very active', sub: 'Physical job + training' },
 };
 
-// Loaded only when someone taps "Sign in" (keeps the Supabase library out of the normal start-up path).
-const SignInForm = lazy(() => import('../settings/CloudSync').then((m) => ({ default: m.SignInForm })));
+// Loaded only when someone taps a button (keeps the Supabase library out of the normal start-up path).
+const SignInForm = lazy(() => import('../account/SignInForm').then((m) => ({ default: m.SignInForm })));
 
-/** "Already use Forge?" Sign in instead of filling in the form. What happens next is decided by useRestore. */
-function RestoreFromCloud() {
-  const [open, setOpen] = useState(false);
+/** First launch: sign in, create an account, or carry on without one. What happens after signing in is decided by useRestore. */
+function Welcome({ onSkip }: { onSkip: () => void }) {
+  const [open, setOpen] = useState<'in' | 'up' | null>(null);
   return (
-    <>
-      <button className="w-full min-h-[52px] rounded-btn border border-line bg-card font-semibold flex items-center justify-center gap-2" onClick={() => setOpen(true)}>
-        <CloudDownload size={18} /> Already use Forge? Sign in to restore
-      </button>
-      <BottomSheet open={open} onClose={() => setOpen(false)} title="Sign in">
+    <div className="min-h-[100dvh] flex flex-col hero-surface text-white px-6" style={{ paddingTop: 'max(env(safe-area-inset-top), 24px)', paddingBottom: 'max(env(safe-area-inset-bottom), 20px)' }}>
+      <div className="flex-1 flex flex-col justify-center py-10 max-w-md w-full mx-auto">
+        <div className="h-20 w-20 rounded-[24px] bg-white text-[rgb(var(--c-hero-to))] flex items-center justify-center">
+          <Dumbbell size={42} strokeWidth={2.4} />
+        </div>
+        <h1 className="text-[56px] font-extrabold tracking-tight mt-6 leading-none">Forge</h1>
+        <p className="text-white/80 text-[19px] mt-3">Train smart. Eat right. Recover well.</p>
+      </div>
+      <div className="space-y-3 max-w-md w-full mx-auto">
+        <button className="btn-primary min-h-[56px]" onClick={() => setOpen('up')}>Create account</button>
+        <button className="w-full min-h-[56px] rounded-btn bg-white/10 border border-white/20 font-bold" onClick={() => setOpen('in')}>I already have an account</button>
+        <button className="w-full min-h-[48px] font-semibold text-white/80" onClick={onSkip}>Use without an account</button>
+        <p className="text-center text-[13px] text-white/60">An account keeps your data safe if you lose or change your phone. You can add one later.</p>
+      </div>
+      <BottomSheet open={!!open} onClose={() => setOpen(null)} title="Welcome to Forge">
         <Suspense fallback={<div className="py-8 flex justify-center"><Loader2 className="animate-spin" /></div>}>
-          <SignInForm onSignedIn={() => setOpen(false)} />
+          {open && <SignInForm key={open} startMode={open} onSignedIn={() => setOpen(null)} />}
         </Suspense>
       </BottomSheet>
-    </>
+    </div>
   );
 }
 
@@ -54,7 +65,7 @@ function useRestore(finishing: boolean) {
   const st = useSyncStatus();
   const [skipped, setSkipped] = useState(false);
   const local = useLiveQuery(async () => ({ synced: !!(await db.syncMeta.get('userId'))?.value, onboarded: !!(await db.settings.get('onboarded'))?.value }), []);
-  const signedIn = syncConfigured && (st.userId ? st.account !== 'choose' : !st.checked && cloudSignedIn());
+  const signedIn = syncConfigured && (st.userId ? st.account !== 'choose' : !st.checked && (cloudSignedIn() || cameFromGoogle()));
   const restored = signedIn && !!local?.synced && local.onboarded && !finishing;
   useEffect(() => {
     if (!restored) return;
@@ -84,6 +95,7 @@ export default function Onboarding() {
   const nav = useNavigate();
   const [finishing, setFinishing] = useState(false);
   const restore = useRestore(finishing);
+  const [welcomed, setWelcomed] = useState(false);
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
   const [sex, setSex] = useState<Sex | null>(null);
@@ -151,6 +163,7 @@ export default function Onboarding() {
 
   const wU = units === 'metric' ? 'kg' : 'lb';
   if (restore.waiting && !finishing) return <Restoring problem={restore.problem} skip={restore.skip} />;
+  if (syncConfigured && !welcomed && !restore.signedIn && !finishing) return <Welcome onSkip={() => setWelcomed(true)} />;
 
   return (
     <div className="min-h-full flex flex-col bg-bg">
@@ -173,7 +186,6 @@ export default function Onboarding() {
       </div>
 
       <div className="flex-1 px-5 pt-6 pb-8 max-w-md w-full mx-auto space-y-5">
-        {step === 0 && syncConfigured && !restore.signedIn && <RestoreFromCloud />}
         {step === 0 && (
           <>
             <div>
@@ -291,6 +303,11 @@ export default function Onboarding() {
         <div className="pt-2 flex gap-3">
           {step > 0 && (
             <button className="btn-secondary flex-1 min-h-[52px] !rounded-btn" onClick={() => setStep(step - 1)}>
+              Back
+            </button>
+          )}
+          {step === 0 && welcomed && !restore.signedIn && (
+            <button className="btn-secondary flex-1 min-h-[52px] !rounded-btn" onClick={() => setWelcomed(false)}>
               Back
             </button>
           )}

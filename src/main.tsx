@@ -3,11 +3,14 @@ import ReactDOM from 'react-dom/client';
 import './styles/index.css';
 import App from './App';
 import { restoreLook, setTheme } from './lib/theme';
+import { captureAuthReturn } from './services/authReturn';
 import { handleAuthRedirect } from './services/googleHealth';
 import { ACTIVE_KEY, activeDbName, db } from './db/db';
 import { captureInstallPrompt } from './lib/install';
 
-// Returning from Google sign-in? Store the token and clean the URL before the router reads it.
+// Returning from account sign-in or an email link? Take it out of the address before anything else reads it.
+captureAuthReturn();
+// Returning from connecting Fitbit? Store the token and clean the URL before the router reads it.
 handleAuthRedirect();
 
 // Another tab changed account: follow it, so this one can't keep showing or changing the previous person's data.
